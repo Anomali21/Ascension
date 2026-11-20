@@ -33,7 +33,7 @@ public class ClimbingLocomotion : MonoBehaviour
     [SerializeField] private float launchMultiplier = 1.5f;
 
     [Tooltip("Vitesse maximum (m/s) qu'un lancer peut donner. Évite d'être envoyé dans l'espace.")]
-    [SerializeField] private float maxLaunchSpeed = 12f;
+    [SerializeField] private float maxLaunchSpeed = 5f;
 
     [Tooltip("Nombre de frames utilisées pour calculer la vitesse moyenne. Plus = plus lisse, moins réactif.")]
     [SerializeField, Range(1, 20)] private int velocitySamples = 6;
@@ -44,6 +44,16 @@ public class ClimbingLocomotion : MonoBehaviour
     [SerializeField] private float maxFallSpeed = 30f;
     [Tooltip("Freinage horizontal au sol (plus grand = s'arrête plus vite après un atterrissage).")]
     [SerializeField] private float groundFriction = 8f;
+
+    [Header("Balancier (quand on attrape une prise en mouvement)")]
+    [Tooltip("Longueur de la 'corde' virtuelle entre la prise et le corps (m). Plus long = balancement plus lent.")]
+    [SerializeField] private float ropeLength = 0.8f;
+    [Tooltip("Raideur du bras. Grand = on s'arrête presque net en vertical, petit = gros rebond élastique.")]
+    [SerializeField] private float ropeStiffness = 150f;
+    [Tooltip("Amortit le rebond dans l'axe du bras (évite l'effet yo-yo).")]
+    [SerializeField] private float ropeDamping = 12f;
+    [Tooltip("Frottement général : plus grand = le balancement s'arrête plus vite.")]
+    [SerializeField] private float swingDamping = 1.5f;
 
     [Header("Marche au sol (stick gauche)")]
     [SerializeField] private bool enableStickWalk = true;
@@ -59,6 +69,11 @@ public class ClimbingLocomotion : MonoBehaviour
     private ClimbHand activeHand;       // la main qui "porte" le joueur (la dernière qui a attrapé)
     private Vector3 velocity;           // vitesse actuelle quand on est libre
     private Vector3 startPosition;
+
+    // Balancier : position/vitesse d'un point virtuel accroché à la prise (relatif à la prise).
+    private Vector3 swingPos;
+    private Vector3 swingVelocity;
+    private Vector3 swingOffset;        // décalage actuel du corps par rapport à "main sur la prise"
 
     // Historique des vitesses pendant l'escalade (tableau "circulaire").
     private Vector3[] samples;
@@ -105,8 +120,11 @@ public class ClimbingLocomotion : MonoBehaviour
 
     private void ClimbingMovement(float dt)
     {
-        // De combien faut-il bouger le corps pour que la main revienne sur son point d'ancrage ?
-        Vector3 offset = activeHand.AnchorWorldPosition - activeHand.transform.position;
+        // Le balancier calcule de combien le corps doit être décalé par rapport à la prise.
+        swingOffset = UpdateSwing(dt);
+
+        // De combien faut-il bouger le corps pour que la main arrive à "prise + décalage du balancier" ?
+        Vector3 offset = activeHand.AnchorWorldPosition + swingOffset - activeHand.transform.position;
 
         Vector3 before = transform.position;
         controller.Move(offset);  // Move respecte les collisions (on ne traverse pas les murs).
@@ -177,9 +195,63 @@ public class ClimbingLocomotion : MonoBehaviour
     public void OnHandGrab(ClimbHand hand)
     {
         // La dernière main qui attrape devient la main "active".
+        // Si on était en l'air, la vitesse de chute devient la vitesse de départ du balancier.
+        // (Si une main tenait déjà, on garde la vitesse du balancier en cours.)
+        // En chute (aucune main ne tient) : on refuse une prise trop basse par rapport à la tête.
+        bool falling = activeHand == null && velocity.y < -3f;
+        bool holdTooLow = head != null && hand.transform.position.y < head.position.y - 0.2f;
+        if (falling && holdTooLow)
+        {
+            hand.Release();
+            return;
+        }
+
+        if (activeHand == null) swingVelocity = velocity;
         activeHand = hand;
-        velocity = Vector3.zero;  // on s'arrête net en attrapant
-        sampleCount = 0;          // on repart d'un historique de vitesse vide
+        //velocity = Vector3.zero; //Utilisée avant pour stoper entièremement plutot que mettre un effets de balancier
+        sampleCount = 0;
+        ResetSwingPosition();
+    }
+
+    /// <summary>
+    /// Le balancier repart de sa position de repos (sous la nouvelle prise), en gardant sa vitesse.
+    /// À appeler à chaque changement de prise : la nouvelle ancre est posée là où est la main,
+    /// donc le décalage accumulé avec l'ancienne prise n'a plus de sens.
+    /// </summary>
+    private void ResetSwingPosition()
+    {
+        swingPos = SwingRestPos;
+        swingOffset = Vector3.zero;
+    }
+
+    // Position de repos : pile sous la prise, corde à peine étirée par le poids du joueur.
+    private Vector3 SwingRestPos => Vector3.down * (ropeLength + Mathf.Abs(gravity) / ropeStiffness);
+
+    /// <summary>
+    /// Simule un pendule élastique accroché à la prise et renvoie le décalage du corps
+    /// par rapport à la position "main pile sur la prise".
+    /// </summary>
+    private Vector3 UpdateSwing(float dt)
+    {
+        // crée le vecteur de direction
+        swingVelocity += Vector3.up * gravity * dt;
+
+        // bras qui permets de weing
+        float length = swingPos.magnitude;
+        if (length > 0.0001f)
+        {
+            Vector3 dir = swingPos / length;                       // direction prise -> corps
+            float stretch = length - ropeLength;                   // de combien la corde est étirée
+            float radialSpeed = Vector3.Dot(swingVelocity, dir);   // vitesse dans l'axe de la corde
+            swingVelocity += dir * (-ropeStiffness * stretch - ropeDamping * radialSpeed) * dt;
+        }
+
+        // balancier pour amortir
+        swingVelocity *= Mathf.Exp(-swingDamping * dt);
+
+        // next step
+        swingPos += swingVelocity * dt;
+        return swingPos - SwingRestPos;
     }
 
     public void OnHandRelease(ClimbHand hand)
@@ -193,6 +265,7 @@ public class ClimbingLocomotion : MonoBehaviour
             {
                 activeHand = other;
                 other.ReAnchor(); // nouveau point d'ancrage = position actuelle, pour éviter un "saut"
+                ResetSwingPosition(); // le balancier continue, mais autour de la nouvelle prise
                 return;
             }
         }

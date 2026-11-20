@@ -1932,6 +1932,7 @@ MonoBehaviour:
   side: 1
   gripPressThreshold: 0.6
   gripReleaseThreshold: 0.4
+  ovrHand: {fileID: 0}
   grabRadius: 0.1
   holdLayers:
     serializedVersion: 2
@@ -1939,6 +1940,7 @@ MonoBehaviour:
   autoGrabWhileHeld: 1
   hapticAmplitude: 0.4
   hapticDuration: 0.08
+  debugGrip: 0
   simulatedGrip: 0
   locomotion: {fileID: 1581454174}
 --- !u!114 &1531701560
@@ -1956,6 +1958,7 @@ MonoBehaviour:
   side: 0
   gripPressThreshold: 0.6
   gripReleaseThreshold: 0.4
+  ovrHand: {fileID: 0}
   grabRadius: 0.1
   holdLayers:
     serializedVersion: 2
@@ -1963,6 +1966,7 @@ MonoBehaviour:
   autoGrabWhileHeld: 1
   hapticAmplitude: 0.4
   hapticDuration: 0.08
+  debugGrip: 0
   simulatedGrip: 0
   locomotion: {fileID: 1581454174}
 --- !u!1 &1569835580
@@ -2040,11 +2044,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   head: {fileID: 1531701553}
   launchMultiplier: 1.5
-  maxLaunchSpeed: 12
+  maxLaunchSpeed: 5
   velocitySamples: 6
   gravity: -9.81
   maxFallSpeed: 30
   groundFriction: 8
+  ropeLength: 0.8
+  ropeStiffness: 150
+  ropeDamping: 12
+  swingDamping: 1.5
   enableStickWalk: 1
   walkSpeed: 2
   respawnBelowY: -20
