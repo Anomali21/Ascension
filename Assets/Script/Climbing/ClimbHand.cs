@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR;
 
 /// <summary>
 /// UNE MAIN DU JOUEUR (à mettre sur LeftHandAnchor ET sur RightHandAnchor de l'OVRCameraRig).
@@ -13,6 +14,12 @@ using UnityEngine;
 /// la main (le "point d'ancrage"). Ensuite, ClimbingLocomotion déplace tout le joueur pour que
 /// la main reste collée à ce point. Si tu tires ta main vers le bas, le joueur monte !
 /// </summary>
+/// 
+/// 
+/// Les tooltip permettent d'afficher une explication lorsqu'on passe la souris sur la variable dans unity
+/// Les headers permettent d'en faire des catégoris dans unity
+/// Serialize field permets de rendre la variable visible dans unity sans qu'elle soit publique 
+/// 
 public class ClimbHand : MonoBehaviour
 {
     public enum Side { Left, Right }
@@ -43,26 +50,21 @@ public class ClimbHand : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float hapticAmplitude = 0.4f;
     [SerializeField] private float hapticDuration = 0.08f;
 
-    [Header("Simulation (sans casque)")]
-    [Tooltip("Si vrai, la main se comporte comme si le grip était serré.\n" +
-             "Mis à jour automatiquement par DesktopClimbSimulator (clic souris),\n" +
-             "ou à cocher à la main en Play mode pour tester.")]
-    public bool simulatedGrip;
+    [Header("Debug")]
+    [Tooltip("Coche cette case en Play mode pour simuler le grip sans casque.")]
+    public bool debugGrip;
 
     [Tooltip("Le script qui déplace le joueur. Trouvé automatiquement dans les parents si vide.")]
     [SerializeField] private ClimbingLocomotion locomotion;
 
     // ---- État de la main ----
-    private bool gripHeld;               // le grip est-il serré en ce moment ?
-    private ClimbHold hoveredHold;       // la prise à portée de main (ou null)
+    private bool gripHeld;               // grip actuellement serré (avec hystérésis)
+    private ClimbHold hoveredHold;       // la prise est à portée de main (ou null)
     private ClimbHold grabbedHold;       // la prise tenue (ou null)
     private Vector3 anchorLocal;         // point d'ancrage, exprimé DANS le repère de la prise
 
-    // Tableau réutilisé pour la détection (évite de créer des déchets mémoire à chaque frame).
+    // Tableau pour la détection.
     private readonly Collider[] overlapBuffer = new Collider[16];
-
-    /// <summary>Main gauche ou droite.</summary>
-    public Side HandSide => side;
 
     /// <summary>Vrai si la main est accrochée à une prise.</summary>
     public bool IsGrabbing => grabbedHold != null;
@@ -75,7 +77,9 @@ public class ClimbHand : MonoBehaviour
 
     private void Awake()
     {
+        ///on va chercher le script s'il n'est pas attaché à l'objets unity
         if (locomotion == null) locomotion = GetComponentInParent<ClimbingLocomotion>();
+        //erreur si le script n'est pas trouvé dans les parents
         if (locomotion == null) Debug.LogError($"[ClimbHand] Aucun ClimbingLocomotion trouvé dans les parents de {name}.", this);
     }
 
@@ -171,47 +175,30 @@ public class ClimbHand : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Manette Meta Quest (API OVRInput du Meta XR SDK)
-    //  Remarque : l'API XR générique de Unity (InputDevices) ne voit pas les manettes
-    //  dans ce projet, car le Meta XR SDK gère lui-même les manettes. On passe donc par OVRInput.
+    //  Manette (API XR native de Unity : marche avec OpenXR / Meta Quest)
     // ------------------------------------------------------------------
 
-    // LTouch / RTouch = manette Touch gauche / droite.
-    private OVRInput.Controller Controller =>
-        side == Side.Left ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
-
-    private float vibrationEndTime = -1f; // moment où il faudra couper la vibration
+    private InputDevice Device =>
+        InputDevices.GetDeviceAtXRNode(side == Side.Left ? XRNode.LeftHand : XRNode.RightHand);
 
     /// <summary>Renvoie vrai si le grip est considéré comme serré (avec hystérésis).</summary>
     private bool ReadGrip(bool currentlyHeld)
     {
-        if (simulatedGrip) return true;
-        // PrimaryHandTrigger = le grip (gâchette du majeur). Valeur entre 0 (relâché) et 1 (serré à fond).
-        float value = OVRInput.Get(OVRInput.Axis1D.PrimaryHandTrigger, Controller);
-        // Déjà serré ? On attend qu'il descende sous le seuil bas. Sinon on attend qu'il dépasse le seuil haut.
+        if (debugGrip) return true;
+        if (!Device.TryGetFeatureValue(CommonUsages.grip, out float value)) return false;
+        // évite de relacher trop vite si le doigts tremble
         return currentlyHeld ? value > gripReleaseThreshold : value > gripPressThreshold;
     }
 
     private void Vibrate()
     {
-        if (hapticAmplitude <= 0f) return;
-        // La vibration continue tant qu'on ne l'arrête pas : on note quand l'arrêter (voir LateUpdate).
-        OVRInput.SetControllerVibration(1f, hapticAmplitude, Controller);
-        vibrationEndTime = Time.time + hapticDuration;
-    }
-
-    private void LateUpdate()
-    {
-        if (vibrationEndTime > 0f && Time.time >= vibrationEndTime)
-        {
-            OVRInput.SetControllerVibration(0f, 0f, Controller);
-            vibrationEndTime = -1f;
-        }
+        if (hapticAmplitude > 0f) Device.SendHapticImpulse(0u, hapticAmplitude, hapticDuration);
     }
 
     // Dessine la zone d'attrape dans la vue Scene (sphère jaune / verte si accrochée).
     private void OnDrawGizmos()
     {
+        ///if is grabbing --> green else yellor
         Gizmos.color = IsGrabbing ? Color.green : Color.yellow;
         Gizmos.DrawWireSphere(transform.position, grabRadius);
     }

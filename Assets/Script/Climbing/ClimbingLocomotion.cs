@@ -1,4 +1,8 @@
 using UnityEngine;
+using UnityEngine.XR;
+
+///TOut ce qui est rapport avec le mouvement du joueurs, 
+
 
 /// <summary>
 /// DÉPLACEMENT DU JOUEUR EN ESCALADE (à mettre sur la racine du rig VR, ex : "OVRCameraRig").
@@ -25,7 +29,7 @@ public class ClimbingLocomotion : MonoBehaviour
     [Tooltip("La caméra / tête du joueur (CenterEyeAnchor sur l'OVRCameraRig).")]
     [SerializeField] private Transform head;
 
-    [Header("Momentum (le lancer)")]
+    [Header("Momentum")]
     [Tooltip("Multiplie la vitesse au moment du lâcher. 1 = réaliste, >1 = plus 'jeu vidéo'.")]
     [SerializeField] private float launchMultiplier = 1.5f;
 
@@ -42,7 +46,7 @@ public class ClimbingLocomotion : MonoBehaviour
     [Tooltip("Freinage horizontal au sol (plus grand = s'arrête plus vite après un atterrissage).")]
     [SerializeField] private float groundFriction = 8f;
 
-    [Header("Marche au sol (stick gauche en VR, ZQSD sur PC)")]
+    [Header("Marche au sol (stick gauche)")]
     [SerializeField] private bool enableStickWalk = true;
     [SerializeField] private float walkSpeed = 2f;
 
@@ -63,15 +67,6 @@ public class ClimbingLocomotion : MonoBehaviour
 
     /// <summary>Vrai si le joueur est accroché à une prise.</summary>
     public bool IsClimbing => activeHand != null;
-
-    /// <summary>La main qui porte le joueur en ce moment (null si aucune main ne tient de prise).</summary>
-    public ClimbHand ActiveHand => activeHand;
-
-    /// <summary>
-    /// Déplacement demandé par une autre source que la manette VR (ex : ZQSD sur PC).
-    /// x = gauche/droite, y = avant/arrière, entre -1 et 1. Rempli par DesktopClimbSimulator.
-    /// </summary>
-    public Vector2 DesktopMoveInput { get; set; }
 
     /// <summary>Vitesse actuelle (pratique pour du debug / de l'UI).</summary>
     public Vector3 Velocity => velocity;
@@ -94,7 +89,7 @@ public class ClimbingLocomotion : MonoBehaviour
         FollowHead();
 
         if (IsClimbing) ClimbingMovement(dt);
-        else            FreeMovement(dt);
+        else FreeMovement(dt);
 
         if (transform.position.y < respawnBelowY) Respawn();
     }
@@ -157,12 +152,8 @@ public class ClimbingLocomotion : MonoBehaviour
 
     private Vector3 StickWalkVelocity()
     {
-        // On part de l'input PC (clavier), et on prend le stick VR à la place s'il est plus poussé.
-        Vector2 stick = Vector2.ClampMagnitude(DesktopMoveInput, 1f);
-        // Stick de la manette gauche (API OVRInput du Meta XR SDK).
-        Vector2 vrStick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, OVRInput.Controller.LTouch);
-        if (vrStick.sqrMagnitude > stick.sqrMagnitude) stick = vrStick;
-        if (stick == Vector2.zero) return Vector3.zero;
+        InputDevice left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        if (!left.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 stick)) return Vector3.zero;
 
         // "Avant" = la direction du regard, mise à plat (on ne veut pas marcher dans le sol).
         Transform reference = head != null ? head : transform;
