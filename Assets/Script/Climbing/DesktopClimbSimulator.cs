@@ -47,10 +47,10 @@ public class DesktopClimbSimulator : MonoBehaviour
     //  Les touches clavier sont en position QWERTY : "<Keyboard>/w" = la touche Z sur un AZERTY.
     // =====================================================================
     [Header("Contrôles")]
-    [SerializeField] private InputAction leftGripAction  = new InputAction("Left Grip",  InputActionType.Button, "<Mouse>/leftButton");
+    [SerializeField] private InputAction leftGripAction = new InputAction("Left Grip", InputActionType.Button, "<Mouse>/leftButton");
     [SerializeField] private InputAction rightGripAction = new InputAction("Right Grip", InputActionType.Button, "<Mouse>/rightButton");
-    [SerializeField] private InputAction lookAction      = new InputAction("Look",       InputActionType.Value,  "<Mouse>/delta");
-    [SerializeField] private InputAction moveAction      = new InputAction("Move",       InputActionType.Value);
+    [SerializeField] private InputAction lookAction = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
+    [SerializeField] private InputAction moveAction = new InputAction("Move", InputActionType.Value);
 
     [Header("Réglages")]
     [Tooltip("Hauteur des yeux en mode PC (mètres).")]

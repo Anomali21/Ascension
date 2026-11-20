@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.XR;
 
 ///TOut ce qui est rapport avec le mouvement du joueurs, 
 
@@ -70,6 +69,12 @@ public class ClimbingLocomotion : MonoBehaviour
 
     /// <summary>Vitesse actuelle (pratique pour du debug / de l'UI).</summary>
     public Vector3 Velocity => velocity;
+
+    /// <summary>La main qui porte le joueur (null si personne n'est accroché).</summary>
+    public ClimbHand ActiveHand => activeHand;
+
+    /// <summary>Déplacement clavier (ZQSD) envoyé par DesktopClimbSimulator en mode PC.</summary>
+    public Vector2 DesktopMoveInput { get; set; }
 
     private void Awake()
     {
@@ -152,8 +157,11 @@ public class ClimbingLocomotion : MonoBehaviour
 
     private Vector3 StickWalkVelocity()
     {
-        InputDevice left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
-        if (!left.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 stick)) return Vector3.zero;
+        // Stick gauche de la manette (Touch / Touch Pro). Vaut (0,0) si on joue avec les mains.
+        Vector2 stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, OVRInput.Controller.LTouch);
+        // Mode PC : le clavier remplace le stick s'il est plus "poussé".
+        if (DesktopMoveInput.sqrMagnitude > stick.sqrMagnitude) stick = Vector2.ClampMagnitude(DesktopMoveInput, 1f);
+        if (stick == Vector2.zero) return Vector3.zero;
 
         // "Avant" = la direction du regard, mise à plat (on ne veut pas marcher dans le sol).
         Transform reference = head != null ? head : transform;

@@ -1,11 +1,11 @@
 using UnityEngine;
-using UnityEngine.XR;
 
 /// <summary>
 /// UNE MAIN DU JOUEUR (à mettre sur LeftHandAnchor ET sur RightHandAnchor de l'OVRCameraRig).
 ///
 /// Rôle :
-///  1. Lire le bouton "grip" (gâchette du majeur) de la manette correspondante.
+///  1. Lire le "grip" : gâchette du majeur sur les manettes (Touch / Touch Pro),
+///     ou PINCEMENT pouce + index quand on joue avec les mains (hand tracking du Quest Pro).
 ///  2. Chercher la prise (ClimbHold) la plus proche dans un petit rayon autour de la main.
 ///  3. Quand on serre le grip près d'une prise -> la main "s'accroche" et le prévient ClimbingLocomotion.
 ///  4. Quand on relâche -> la main se décroche.
@@ -35,6 +35,11 @@ public class ClimbHand : MonoBehaviour
              "pour éviter que la main lâche/rattrape en boucle quand le doigt tremble (hystérésis).")]
     [SerializeField, Range(0f, 1f)] private float gripReleaseThreshold = 0.4f;
 
+    [Header("Mains (hand tracking)")]
+    [Tooltip("Le OVRHand de cette main (prefab OVRHandPrefab / building block Hand Tracking).\n" +
+             "Cherché automatiquement dans les enfants si vide. Sans lui, on lit le pincement via OVRInput.")]
+    [SerializeField] private OVRHand ovrHand;
+
     [Header("Détection des prises")]
     [Tooltip("Rayon (en mètres) autour de la main dans lequel une prise peut être attrapée.")]
     [SerializeField] private float grabRadius = 0.1f;
@@ -53,6 +58,9 @@ public class ClimbHand : MonoBehaviour
     [Header("Debug")]
     [Tooltip("Coche cette case en Play mode pour simuler le grip sans casque.")]
     public bool debugGrip;
+
+    /// <summary>Grip piloté par un autre script (ex : DesktopClimbSimulator en mode PC).</summary>
+    [HideInInspector] public bool simulatedGrip;
 
     [Tooltip("Le script qui déplace le joueur. Trouvé automatiquement dans les parents si vide.")]
     [SerializeField] private ClimbingLocomotion locomotion;
@@ -81,10 +89,19 @@ public class ClimbHand : MonoBehaviour
         if (locomotion == null) locomotion = GetComponentInParent<ClimbingLocomotion>();
         //erreur si le script n'est pas trouvé dans les parents
         if (locomotion == null) Debug.LogError($"[ClimbHand] Aucun ClimbingLocomotion trouvé dans les parents de {name}.", this);
+
+        if (ovrHand == null) ovrHand = GetComponentInChildren<OVRHand>(true);
     }
 
     private void Update()
     {
+        // Arrête la vibration une fois sa durée écoulée.
+        if (hapticStopTime > 0f && Time.time >= hapticStopTime)
+        {
+            OVRInput.SetControllerVibration(0f, 0f, TouchController);
+            hapticStopTime = 0f;
+        }
+
         bool wasHeld = gripHeld;
         gripHeld = ReadGrip(gripHeld);
         bool justPressed = gripHeld && !wasHeld;
@@ -175,24 +192,50 @@ public class ClimbHand : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Manette (API XR native de Unity : marche avec OpenXR / Meta Quest)
+    //  Entrées Meta (OVRInput) : manettes Touch / Touch Pro ET mains (hand tracking)
     // ------------------------------------------------------------------
 
-    private InputDevice Device =>
-        InputDevices.GetDeviceAtXRNode(side == Side.Left ? XRNode.LeftHand : XRNode.RightHand);
+    private float hapticStopTime;
+
+    // LTouch/RTouch = manettes, LHand/RHand = mains suivies par les caméras du casque.
+    private OVRInput.Controller TouchController => side == Side.Left ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
+    private OVRInput.Controller HandController  => side == Side.Left ? OVRInput.Controller.LHand  : OVRInput.Controller.RHand;
 
     /// <summary>Renvoie vrai si le grip est considéré comme serré (avec hystérésis).</summary>
     private bool ReadGrip(bool currentlyHeld)
     {
-        if (debugGrip) return true;
-        if (!Device.TryGetFeatureValue(CommonUsages.grip, out float value)) return false;
+        if (debugGrip || simulatedGrip) return true;
+
+        float value;
+        if (OVRInput.IsControllerConnected(TouchController))
+        {
+            // Manette : gâchette du majeur.
+            value = OVRInput.Get(OVRInput.Axis1D.PrimaryHandTrigger, TouchController);
+        }
+        else if (ovrHand != null)
+        {
+            // Main : si le casque perd la main de vue un instant, on garde l'état actuel
+            // (sinon le joueur lâcherait la prise et tomberait).
+            if (!ovrHand.IsTracked) return currentlyHeld;
+            value = ovrHand.GetFingerPinchStrength(OVRHand.HandFinger.Index);
+        }
+        else if (OVRInput.IsControllerConnected(HandController))
+        {
+            // Main sans OVRHand dans la scène : OVRInput donne le pincement de l'index sur cet axe.
+            value = OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, HandController);
+        }
+        else return false; // rien de connecté
+
         // évite de relacher trop vite si le doigts tremble
         return currentlyHeld ? value > gripReleaseThreshold : value > gripPressThreshold;
     }
 
     private void Vibrate()
     {
-        if (hapticAmplitude > 0f) Device.SendHapticImpulse(0u, hapticAmplitude, hapticDuration);
+        // Pas de vibration possible avec les mains nues, seulement avec les manettes.
+        if (hapticAmplitude <= 0f || !OVRInput.IsControllerConnected(TouchController)) return;
+        OVRInput.SetControllerVibration(1f, hapticAmplitude, TouchController);
+        hapticStopTime = Time.time + hapticDuration;
     }
 
     // Dessine la zone d'attrape dans la vue Scene (sphère jaune / verte si accrochée).
