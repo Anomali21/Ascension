@@ -542,7 +542,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   library: {fileID: 11400000, guid: 25959405c44e3d64aa18040d572f1ae8, type: 2}
-  normalChunkCount: 6
+  normalChunkCount: 0
   restEvery: 3
   difficultyStart: 1
   difficultyEnd: 5

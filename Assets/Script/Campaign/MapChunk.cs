@@ -48,6 +48,8 @@ public class MapChunk : MonoBehaviour
     public float Weight => weight;
     /// <summary>Whether this chunk may be drawn at difficulty <paramref name="d"/> (inclusive range check).</summary>
     public bool FitsDifficulty(int d) => d >= difficultyMin && d <= difficultyMax;
+    /// <summary>How far <paramref name="d"/> is from this chunk's difficulty range (0 = inside it).</summary>
+    public int DifficultyDistance(int d) => d < difficultyMin ? difficultyMin - d : d > difficultyMax ? d - difficultyMax : 0;
 
     /// <summary>Computes the world-space box enclosing all solid (non-trigger) colliders of the chunk, used to avoid overlaps.</summary>
     /// <returns>The enclosing bounds, or a zero-size box at the root position if the chunk has no solid collider.</returns>

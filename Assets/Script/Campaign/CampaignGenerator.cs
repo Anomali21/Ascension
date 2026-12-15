@@ -6,9 +6,10 @@ using UnityEngine;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Order: Depart -> Normal x N (with a "Repos" rest chunk every X chunks) -> Arrivee.
+/// Order: Depart -> Normal x N (with a "Repos" rest chunk every X chunks) -> Arrivee (finish flag). N = 0 uses every
+/// Normal chunk exactly once; otherwise N chunks are drawn without repeats (a new round starts if N exceeds the library).
 /// Difficulty rises from <c>difficultyStart</c> to <c>difficultyEnd</c> along the chunks: only chunks whose
-/// difficulty range contains the current difficulty can be drawn (falls back to any Normal chunk if none fits).
+/// difficulty range contains the current difficulty can be drawn (falls back to the unused chunks with the closest difficulty if none fits).
 /// </para>
 /// <para>
 /// Each chunk's Entree is snapped onto the previous chunk's Sortie. Candidates whose bounds overlap already
@@ -27,8 +28,9 @@ public class CampaignGenerator : MonoBehaviour
     [SerializeField] private ChunkLibrary library;
 
     [Header("Length and difficulty")]
-    [Tooltip("Number of climbing chunks (not counting the start, rest and finish chunks).")]
-    [Min(1)] [SerializeField] private int normalChunkCount = 6;
+    [Tooltip("Number of climbing chunks (not counting the start, rest and finish chunks).\n" +
+             "0 = EVERY climbing chunk of the library, each exactly once. A chunk is never drawn twice in a round.")]
+    [Min(0)] [SerializeField] private int normalChunkCount = 0;
     [Tooltip("A rest stop (Repos chunk) every X climbing chunks. 0 = never.")]
     [Min(0)] [SerializeField] private int restEvery = 3;
     [Range(1, 5)] [SerializeField] private int difficultyStart = 1;
@@ -79,22 +81,24 @@ public class CampaignGenerator : MonoBehaviour
         MapChunk prev = Spawn(Pick(library.OfType(MapChunk.ChunkType.Depart)), null);
         if (prev == null) { Debug.LogError("[Campagne] Il faut au moins un bout de type Depart."); return; }
 
-        // 2. Climbing chunks (+ rest stops)
-        for (int i = 0; i < normalChunkCount; i++)
+        // 2. Climbing chunks (+ rest stops). Each Normal chunk is used at most once (0 = every one of them, once).
+        List<MapChunk> allNormal = library.OfType(MapChunk.ChunkType.Normal);
+        var unused = new List<MapChunk>(allNormal);
+        int total = normalChunkCount > 0 ? normalChunkCount : allNormal.Count;
+        for (int i = 0; i < total; i++)
         {
+            if (unused.Count == 0) unused.AddRange(allNormal); // more slots than chunks: start a new round
+
             // Difficulty ramps linearly from difficultyStart (first chunk) to difficultyEnd (last chunk).
-            float t = normalChunkCount <= 1 ? 1f : i / (float)(normalChunkCount - 1);
+            float t = total <= 1 ? 1f : i / (float)(total - 1);
             int difficulty = Mathf.RoundToInt(Mathf.Lerp(difficultyStart, difficultyEnd, t));
-            var candidates = library.OfType(MapChunk.ChunkType.Normal).FindAll(c => c.FitsDifficulty(difficulty));
-            if (candidates.Count == 0)
-            {
-                Debug.LogWarning($"[Campagne] Aucun bout Normal pour la difficulté {difficulty} : on prend n'importe lequel.");
-                candidates = library.OfType(MapChunk.ChunkType.Normal);
-            }
-            prev = SpawnBest(candidates, prev) ?? prev;
+            MapChunk placed = SpawnBest(ClosestDifficulty(unused, difficulty), prev);
+            if (placed == null) continue;
+            unused.Remove(prefabOf[placed]);
+            prev = placed;
 
             // No rest stop right before the finish.
-            bool isLast = i == normalChunkCount - 1;
+            bool isLast = i == total - 1;
             if (restEvery > 0 && (i + 1) % restEvery == 0 && !isLast)
                 prev = SpawnBest(library.OfType(MapChunk.ChunkType.Repos), prev) ?? prev;
         }
@@ -105,6 +109,19 @@ public class CampaignGenerator : MonoBehaviour
         var names = new System.Text.StringBuilder();
         foreach (var c in Placed) names.Append(c.name.Replace("(Clone)", "")).Append(" > ");
         Debug.Log($"[Campagne] Graine {usedSeed} : {Placed.Count} bouts. {names}FIN");
+    }
+
+    /// <summary>
+    /// The chunks of <paramref name="pool"/> that fit <paramref name="difficulty"/>; if none does, the ones whose
+    /// difficulty range is the closest to it (so every chunk still gets used, in a sensible order).
+    /// </summary>
+    private static List<MapChunk> ClosestDifficulty(List<MapChunk> pool, int difficulty)
+    {
+        var fitting = pool.FindAll(c => c.FitsDifficulty(difficulty));
+        if (fitting.Count > 0) return fitting;
+        int best = int.MaxValue;
+        foreach (MapChunk c in pool) best = Mathf.Min(best, c.DifficultyDistance(difficulty));
+        return pool.FindAll(c => c.DifficultyDistance(difficulty) == best);
     }
 
     /// <summary>

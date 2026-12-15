@@ -77,6 +77,12 @@ public static class InteriorChunksBuilder
         BuildAtrium();
         BuildBarTube();
 
+        BuildLongChimney();
+        BuildWideShaft();
+        BuildGreatWall();
+        BuildLongBarTube();
+        BuildPillarOverVoid();
+
         CampaignEditorTools.RefreshLibrary();
         Debug.Log("[Campagne] Bouts de map reconstruits.");
     }
@@ -94,6 +100,160 @@ public static class InteriorChunksBuilder
         c.CeilingLamp(new Vector3(0f, 10f, 3.5f));
         c.Sortie(new Vector3(0f, 6f, 8f), 0f);
         return c.Save(path);
+    }
+
+    // ------------------------------------------------------------------
+    //  Long climbing chunks (22 to 26 m, end of the campaign)
+    // ------------------------------------------------------------------
+
+    /// <summary>24 m chimney (2.4 x 2.4 m inside) with a spiral of widely spaced holds, like the test tower's tunnel.</summary>
+    private static void BuildLongChimney()
+    {
+        var c = new Chunk("Chunk_Cheminee_Longue", MapChunk.ChunkType.Normal, 4, 5, 1f, 601);
+        LongShaft(c, half: 1.2f, top: 24f, step: 0.8f, rowsPerWall: 2, gapFrom: 12f, gapTo: 13.8f, ledges: new[] { 8f, 17.5f });
+        c.Save();
+    }
+
+    /// <summary>26 m wide shaft (4 x 4 m inside): spiral of holds 0.95 m apart, an insect inside.</summary>
+    private static void BuildWideShaft()
+    {
+        var c = new Chunk("Chunk_Puits_Large", MapChunk.ChunkType.Normal, 4, 5, 1f, 602);
+        LongShaft(c, half: 2f, top: 26f, step: 0.95f, rowsPerWall: 2, gapFrom: 14f, gapTo: 16f, ledges: new[] { 9f, 20f });
+        c.Monsters(new Vector3(-2f, 2f, 5.3f), new Vector3(2f, 26f, 9.3f), ("Insecte", new Vector3(0f, 14f, 7.3f), 1f));
+        c.Save();
+    }
+
+    /// <summary>26 m wall in a huge hall: holds 1 m apart, two hold-free bands, two small ledges, and THE tentacle monster.</summary>
+    private static void BuildGreatWall()
+    {
+        var c = new Chunk("Chunk_Grande_Paroi", MapChunk.ChunkType.Normal, 4, 5, 1f, 603);
+        const float hw = 5f, wallZ = 6f, top = 26f, exitZ = 9f, ceil = 30f;
+        ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
+        c.Holds(-3f, 3f, 0.9f, top - 0.3f, wallZ, 1f, 1.2f, 9f, 11f);
+        c.Holds(-3f, 3f, 11f, top - 0.3f, wallZ, 1f, 1.2f, 18f, 20f); // second band higher up
+        c.Ledge(new Vector3(-2f, 6.5f, wallZ - 0.3f), 1.6f);
+        c.Ledge(new Vector3(2.5f, 15f, wallZ - 0.3f), 1.6f);
+        c.Checkpoint(new Vector3(0f, 0f, 3.2f));
+        // The campaign's single tentacle monster lurks on the upper ledge; one insect patrols the wall.
+        c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, wallZ),
+                   ("Insecte", new Vector3(0f, 12f, 3.5f), 1f), ("Tentacule", new Vector3(2.5f, 15.4f, wallZ - 0.4f), 1f));
+        c.CeilingLamp(new Vector3(0f, ceil, 3.5f));
+        for (int i = 0; i < 4; i++)
+        {
+            int s = i % 2 == 0 ? -1 : 1;
+            c.WallLamp(new Vector3(s * hw, 3f + i * 6f, 4f), s * 90f);
+        }
+        c.Sortie(new Vector3(0f, top, exitZ), 0f);
+        c.Save();
+    }
+
+    /// <summary>22 m bar tube: bars 0.9 m apart and a bar-free band in the middle.</summary>
+    private static void BuildLongBarTube() => BuildBarTube("Chunk_Tube_Long", 4, 5, 604, 22f, 0.9f, 11.5f, 13.5f);
+
+    /// <summary>
+    /// 22 m free-standing pillar in a big hall; from its top, a 1 m wide footbridge over the void leads to the exit.
+    /// </summary>
+    private static void BuildPillarOverVoid()
+    {
+        var c = new Chunk("Chunk_Pilier_Vide", MapChunk.ChunkType.Normal, 4, 5, 1f, 605);
+        const float hw = 6f, pillarFront = 7f, pillarBack = 10f, blocFront = 12f, exitZ = 14.5f, top = 22f, ceil = 26f;
+        c.Floor(-hw, hw, DoorZ, blocFront, 0f);
+        c.DoorWall(hw, ceil, 3f, 3f);
+        c.SideWalls(hw, DoorZ, exitZ, 0f, ceil);
+        c.Ceiling(-hw - T, hw + T, DoorZ, exitZ + T, ceil);
+
+        c.Box("Pilier", new Vector3(0f, top / 2f, (pillarFront + pillarBack) / 2f), new Vector3(3f, top, pillarBack - pillarFront), climbMat);
+        c.Holds(-1.1f, 1.1f, 0.9f, top - 0.3f, pillarFront, 0.9f, 0.5f, 11f, 12.8f);
+        c.Box("Rebord", new Vector3(0f, 8f, pillarFront - 0.3f), new Vector3(2.6f, 0.2f, 0.6f), ledgeMat);
+        c.Box("Rebord", new Vector3(0f, 16f, pillarFront - 0.3f), new Vector3(2.6f, 0.2f, 0.6f), ledgeMat);
+
+        // Footbridge from the pillar top to the exit block (smooth, not climbable), then the exit tunnel.
+        c.Box("Passerelle", new Vector3(0f, top - 0.1f, (pillarBack + blocFront) / 2f), new Vector3(1f, 0.2f, blocFront - pillarBack), ledgeMat);
+        c.Box("Bloc_Sortie", new Vector3(0f, top / 2f, (blocFront + exitZ) / 2f), new Vector3(2f * hw, top, exitZ - blocFront), shellMat);
+        c.ExitTunnel(new Vector3(0f, top, exitZ), 0f, -hw - T, hw + T, 0f, ceil - top + T);
+
+        c.Checkpoint(new Vector3(0f, 0f, 3.5f));
+        c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, blocFront), ("Insecte", new Vector3(3f, 12f, 5f), 1f));
+        c.CeilingLamp(new Vector3(0f, ceil, 5f));
+        c.CeilingLamp(new Vector3(0f, ceil, 12f));
+        c.WallLamp(new Vector3(-hw, 6f, 8.5f), -90f);
+        c.WallLamp(new Vector3(hw, 14f, 8.5f), 90f);
+        c.Sortie(new Vector3(0f, top, exitZ), 0f);
+        c.Save();
+    }
+
+    /// <summary>
+    /// Long vertical shaft: an entry hall (6 m wide, 4 m high) whose back wall has a doorway into a square shaft
+    /// (inner half-size <paramref name="half"/>) climbed on a spiral of holds (the path moves to the next wall every
+    /// <paramref name="rowsPerWall"/> rows). At the top, the shaft opens into a wider gallery with the exit tunnel.
+    /// </summary>
+    private static void LongShaft(Chunk c, float half, float top, float step, int rowsPerWall, float gapFrom, float gapTo, float[] ledges)
+    {
+        const float hallHW = 3f, hallEnd = 5f, hallH = 4f, doorW = 1.6f, doorH = 2.6f;
+        float upHW = Mathf.Max(half, PassageWidth / 2f + 0.75f);  // gallery half-width at the top
+        float frontZ = hallEnd + T, cz = frontZ + half, backZ = cz + half, exitZ = backZ + 2.5f, ceil = top + 4f;
+
+        // Entry hall + doorway into the shaft.
+        c.Floor(-hallHW, hallHW, DoorZ, hallEnd, 0f);
+        c.Floor(-half, half, hallEnd, backZ, 0f);
+        c.DoorWall(hallHW, hallH, 3f, 3f);
+        c.SideWalls(hallHW, DoorZ, hallEnd, 0f, hallH);
+        c.Ceiling(-hallHW - T, hallHW + T, DoorZ, hallEnd + T, hallH);
+        float sideW = hallHW + T - doorW / 2f;
+        c.Box("Fond_Hall_G", new Vector3(-(doorW / 2f + sideW / 2f), hallH / 2f, hallEnd + T / 2f), new Vector3(sideW, hallH, T), shellMat);
+        c.Box("Fond_Hall_D", new Vector3(doorW / 2f + sideW / 2f, hallH / 2f, hallEnd + T / 2f), new Vector3(sideW, hallH, T), shellMat);
+        c.Box("Fond_Hall_Linteau", new Vector3(0f, (doorH + hallH) / 2f, hallEnd + T / 2f), new Vector3(doorW, hallH - doorH, T), shellMat);
+
+        // Shaft walls (the back face is the exit block), front wall above the hall.
+        c.SideWalls(half, frontZ, backZ, 0f, top);
+        c.Box("Puits_Avant", new Vector3(0f, (hallH + top) / 2f, hallEnd + T / 2f), new Vector3(2f * half + 2f * T, top - hallH, T), shellMat);
+        c.Box("Bloc_Sortie", new Vector3(0f, top / 2f, (backZ + exitZ) / 2f), new Vector3(2f * upHW, top, exitZ - backZ), climbMat);
+
+        // Gallery at the top: floor strips beside the shaft opening, walls, ceiling, exit tunnel.
+        if (upHW > half + T)
+            foreach (int s in new[] { -1, 1 })
+            {
+                float x0 = half + T, w = upHW - x0;
+                c.Box("Galerie_Sol", new Vector3(s * (x0 + w / 2f), top - T / 2f, (hallEnd + T + backZ) / 2f), new Vector3(w, T, backZ - hallEnd - T), floorMat);
+            }
+        c.SideWalls(upHW, hallEnd, exitZ, top, ceil);
+        c.Box("Galerie_Avant", new Vector3(0f, (top + ceil) / 2f, hallEnd + T / 2f), new Vector3(2f * upHW + 2f * T, ceil - top, T), shellMat);
+        c.Ceiling(-upHW - T, upHW + T, hallEnd, exitZ + T, ceil);
+        c.ExitTunnel(new Vector3(0f, top, exitZ), 0f, -upHW - T, upHW + T, 0f, ceil - top + T);
+
+        // Spiral of holds: back -> right -> front -> left, one hold per row; nothing in the hold-free band.
+        int row = 0;
+        float lateral = Mathf.Min(0.6f, half - 0.4f), face = half - 0.08f;
+        for (float y = 1f; y < top - 0.3f; y += step, row++)
+        {
+            if (y > gapFrom && y < gapTo) continue;
+            int wall = (row / rowsPerWall) % 4;
+            if (wall == 2 && y < hallH + 0.4f) wall = 0; // no holds around the doorway
+            float a = c.Rand(-lateral, lateral);
+            switch (wall)
+            {
+                case 0: c.HoldAt(new Vector3(a, y, cz + face)); break;
+                case 1: c.HoldAt(new Vector3(face, y, cz + a)); break;
+                case 2: c.HoldAt(new Vector3(a, y, cz - face)); break;
+                default: c.HoldAt(new Vector3(-face, y, cz + a)); break;
+            }
+        }
+        // Corner ledges to catch a breath (alternating corners).
+        for (int i = 0; i < ledges.Length; i++)
+        {
+            float sx = i % 2 == 0 ? -1f : 1f, sz = i % 2 == 0 ? 1f : -1f;
+            c.Box("Rebord_Coin", new Vector3(sx * (half - 0.3f), ledges[i], cz + sz * (half - 0.3f)), new Vector3(0.6f, 0.15f, 0.6f), ledgeMat);
+        }
+
+        c.Checkpoint(new Vector3(0f, 0f, 3.2f));
+        c.CeilingLamp(new Vector3(0f, hallH, 3.2f));
+        for (int i = 0; 2f + i * 6f < top; i++)
+        {
+            int s = i % 2 == 0 ? -1 : 1;
+            c.WallLamp(new Vector3(s * half, 2f + i * 6f, cz), s * 90f);
+        }
+        c.CeilingLamp(new Vector3(0f, ceil, (backZ + exitZ) / 2f));
+        c.Sortie(new Vector3(0f, top, exitZ), 0f);
     }
 
     // ------------------------------------------------------------------
@@ -392,9 +552,9 @@ public static class InteriorChunksBuilder
         c.Pickup("Piton", new Vector3(-5f, 0.6f, 4f), 2);
         c.Pickup("DoubleSaut", new Vector3(5f, 0.6f, 4f), 1);
         c.Ledge(new Vector3(-3f, 4.5f, wallZ - 0.3f), 2.4f);
-        // One insect, and sometimes (35 %) a tentacle monster on the floor near the wall.
+        // One insect (the single tentacle monster lives in Chunk_Grande_Paroi).
         c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, wallZ),
-                   ("Insecte", new Vector3(2f, 6f, 6f), 1f), ("Tentacule", new Vector3(-3f, 0.5f, 8.5f), 0.35f));
+                   ("Insecte", new Vector3(2f, 6f, 6f), 1f));
         c.CeilingLamp(new Vector3(-3f, ceil, 5f));
         c.CeilingLamp(new Vector3(3f, ceil, 8f));
         c.WallLamp(new Vector3(-hw, top + 0.2f, 12.25f), -90f);
@@ -461,9 +621,9 @@ public static class InteriorChunksBuilder
 
         c.Pickup("Piton", new Vector3(-5f, mezz + 0.6f, 9.5f), 2);
         c.Pickup("DoubleSaut", new Vector3(5f, mezz + 0.6f, 9.5f), 1);
-        // Upper tier only: one insect, and sometimes (25 %) a tentacle monster on the mezzanine.
+        // Upper tier only: one insect.
         c.Monsters(new Vector3(-hw, mezz, wall1Z), new Vector3(hw, top + 1f, wall2Z),
-                   ("Insecte", new Vector3(-2f, mezz + 4f, 9.5f), 1f), ("Tentacule", new Vector3(2f, mezz + 0.5f, 10f), 0.25f));
+                   ("Insecte", new Vector3(-2f, mezz + 4f, 9.5f), 1f));
         c.CeilingLamp(new Vector3(-4f, ceil, 5f));
         c.CeilingLamp(new Vector3(4f, ceil, 10f));
         c.WallLamp(new Vector3(-hw, mezz + 0.2f, 9.5f), -90f);
@@ -476,12 +636,18 @@ public static class InteriorChunksBuilder
     /// Vertical tube (5 m wide, octagonal) crossed by horizontal bars, side to side, spiralling upwards:
     /// the player climbs the bars to a landing at the top and leaves through the back wall.
     /// </summary>
-    private static void BuildBarTube()
+    private static void BuildBarTube() => BuildBarTube("Chunk_Tube_Barres", 2, 5, 505, 10f, 0.75f, -1f, -1f);
+
+    /// <summary>
+    /// Octagonal tube climbed on cross bars (a quarter turn per bar). <paramref name="top"/> = landing height,
+    /// <paramref name="spacing"/> = vertical distance between bars; bars between <paramref name="gapFrom"/> and
+    /// <paramref name="gapTo"/> are left out (cross that band with the thrown bar or a piton).
+    /// </summary>
+    private static void BuildBarTube(string chunkName, int dMin, int dMax, int seed, float top, float spacing, float gapFrom, float gapTo)
     {
-        var c = new Chunk("Chunk_Tube_Barres", MapChunk.ChunkType.Normal, 2, 5, 1f, 505);
+        var c = new Chunk(chunkName, MapChunk.ChunkType.Normal, dMin, dMax, 1f, seed);
         const float h = 2.5f;                 // inner half-size of the tube
-        const float top = 10f;                // landing height
-        const float height = top + PassageHeight + 0.5f;
+        float height = top + PassageHeight + 0.5f;
         const float chamfer = 0.6f;           // corner cut (keeps the flat back face wider than the exit passage)
         float cz = DoorZ + T + h;             // tube centre (z)
         float backZ = cz + h;                 // inner face of the back wall
@@ -503,11 +669,12 @@ public static class InteriorChunksBuilder
                 g.transform.localRotation = Quaternion.LookRotation(diag);
             }
 
-        // Bars: one every 0.75 m, rotating a quarter turn each time (front, right, back, left of the centre).
+        // Bars: one every `spacing` m, rotating a quarter turn each time (front, right, back, left of the centre).
         const float offset = 0.75f;
         int k = 0;
-        for (float y = 1.2f; y < top - 0.4f; y += 0.75f, k++)
+        for (float y = 1.2f; y < top - 0.4f; y += spacing, k++)
         {
+            if (y > gapFrom && y < gapTo) continue; // bar-free band
             switch (k % 4)
             {
                 case 0: c.Bar(new Vector3(0f, y, cz - offset), true, 2f * h + 0.3f, barMat); break;
@@ -521,7 +688,7 @@ public static class InteriorChunksBuilder
         c.Box("Palier", new Vector3(0f, top - 0.15f, (cz + 1f + backZ) / 2f), new Vector3(2f * h, 0.3f, backZ - cz - 1f), ledgeMat);
         c.ExitTunnel(new Vector3(0f, top, backZ), 0f, -h - T, h + T, 0f, height - top + T);
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i * 3.5f < top - 1f; i++)
         {
             int s = i % 2 == 0 ? -1 : 1;
             c.WallLamp(new Vector3(s * h, i * 3.5f, cz), s * 90f);
@@ -777,5 +944,27 @@ public static class InteriorChunksBuilder
         }
 
         private float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+
+        /// <summary>Seeded random value in [min, max] (same chunk seed = same layout).</summary>
+        public float Rand(float min, float max) => R(min, max);
+
+        private Transform extraHolds; // parent of the holds placed one by one with HoldAt
+
+        /// <summary>
+        /// One hold at a local position just in front of a wall face; the hold turns its back to the nearest wall by
+        /// itself at runtime (random look), so the same call works on any wall orientation.
+        /// </summary>
+        public void HoldAt(Vector3 pos)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HoldPrefabPath);
+            if (prefab == null) return;
+            if (extraHolds == null)
+            {
+                extraHolds = new GameObject("Prises").transform;
+                extraHolds.SetParent(root.transform, false);
+            }
+            var h = (GameObject)PrefabUtility.InstantiatePrefab(prefab, extraHolds);
+            h.transform.localPosition = pos;
+        }
     }
 }

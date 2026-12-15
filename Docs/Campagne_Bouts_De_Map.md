@@ -83,6 +83,11 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 | `Chunk_Couloir_Puits` | Normal | 2-5 | Le seul couloir étroit, court, qui s'ouvre sur un grand puits |
 | `Chunk_Atrium` | Normal | 3-5 | Très grande salle, deux étages avec une mezzanine (piton) |
 | `Chunk_Tube_Barres` | Normal | 2-5 | Tube vertical traversé de barres qu'on escalade (une tous les 0,75 m) |
+| `Chunk_Cheminee_Longue` | Normal | 4-5 | Cheminée de 24 m (2,4 m de large), prises en spirale tous les 0,8 m, 2 petits rebords d'angle, zone sans prise |
+| `Chunk_Puits_Large` | Normal | 4-5 | Puits de 26 m (4 m de large), prises en spirale tous les 0,95 m, un insecte dedans |
+| `Chunk_Grande_Paroi` | Normal | 4-5 | Paroi de 26 m, prises tous les 1 m, 2 zones sans prise, 2 petits rebords, **le** monstre à tentacules |
+| `Chunk_Tube_Long` | Normal | 4-5 | Tube à barres de 22 m (une barre tous les 0,9 m), sans barres au milieu |
+| `Chunk_Pilier_Vide` | Normal | 4-5 | Pilier de 22 m au milieu d'une grande salle, puis une passerelle de 1 m de large au-dessus du vide |
 | `Chunk_Repos` / `Chunk_Salle_Repos_Interieure` | Repos | | Checkpoint + Piton + Double saut |
 | `Chunk_Arrivee` | Arrivee | | Checkpoint + drapeau |
 
@@ -90,7 +95,7 @@ Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. 
 
 ## Réglages du générateur (objet `CampaignGenerator`)
 
-- **Normal Chunk Count** : nombre de bouts d'escalade (longueur de la campagne).
+- **Normal Chunk Count** : **0 = chaque bout d'escalade de la bibliothèque une seule fois** (réglage de la campagne : on traverse tout, du plus facile au plus dur, puis on arrive au drapeau). Un nombre > 0 tire ce nombre de bouts, sans jamais reprendre deux fois le même.
 - **Rest Every** : un Repos tous les X bouts (0 = jamais).
 - **Difficulty Start / End** : difficulté du premier et du dernier bout.
 - **Avoid Repeat** : jamais deux fois de suite le même bout.
@@ -99,7 +104,7 @@ Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. 
 ## Bon à savoir
 
 - **Chevauchements et sorties bouchées** : si un bout rentre dans une partie déjà posée (ex : trop de virages du même côté), ou si la sortie du bout précédent donne contre un de ses murs, le générateur essaie un autre bout. Plus tu as de bouts variés, mieux c'est.
-- **Monstres** : mets une zone (`MonsterZone`, boîte trigger qui couvre la salle) et un `MonsterSpawner` par monstre (FlyingMonster = insecte, TentacleMonster). `Respawn Delay` négatif = il ne revient pas une fois tué ; `Spawn Chance` < 1 = monstre rare (ex. 0,3 ≈ une partie sur trois). Les bouts fournis : un insecte dans les murs moyens/durs (il revient 25 s après avoir été tué), et parfois un monstre à tentacules (Salle haute, Atrium). Pas de monstres dans le départ, les salles de repos et les passages étroits.
+- **Monstres** : mets une zone (`MonsterZone`, boîte trigger qui couvre la salle) et un `MonsterSpawner` par monstre (FlyingMonster = insecte, TentacleMonster). `Respawn Delay` négatif = il ne revient pas une fois tué ; `Spawn Chance` < 1 = monstre rare (ex. 0,3 ≈ une partie sur trois). Les bouts fournis : un insecte dans les murs moyens/durs (il revient 25 s après avoir été tué), et un seul monstre à tentacules dans toute la campagne (sur le rebord du haut de la Grande paroi). Pas de monstres dans le départ, les salles de repos et les passages étroits.
 - **Checkpoints** : n'importe quel bout peut en contenir un (composant `Checkpoint` + BoxCollider), pas seulement les Repos.
 - **Taille** : garde la silhouette verte (1,8 m) en tête. Dans les bouts fournis, il y a UNE prise tous les 0,65 m (facile) à 0,95 m (dur), en alternant gauche et droite.
 - **Menu principal** : les entrées (texte, scène à charger) se modifient dans l'Inspector de l'objet `MainMenu` de la scène `MainMenu`. Pour ajouter une scène au jeu compilé, lance **Jeu > Mettre à jour les Build Settings** (et ajoute-la dans `GameScenesBuilder.GameScenes`).
