@@ -41,6 +41,7 @@ Components added automatically at runtime:
 Two states:
 - **Attached** (at least one hand grabbing): the rig is moved so that the grabbing hand stays on its anchor point; a spring-pendulum adds swing. Pulling the hand down raises the body.
 - **Free**: gravity, momentum inherited from the release ("launch"), thumbstick walking, ledge mantling.
+- **Snap turn** (right stick, 45° per flick, `snapTurnAngle`): the rig rotates around the head on the ground, or around the grabbing hand while climbing (the grip is kept). Disabled while the right-hand item menu is open. Lets players turn around without physically turning (Link cable, small play area).
 
 Public hooks used by items: `AddImpulse`, `SetVelocity`, `StartSlowFall`, `Respawn`, `SetRespawnPoint` (used by `Checkpoint`).
 
@@ -60,7 +61,7 @@ Procedural box-built hand (palm, 4 three-segment fingers, thumb), mirrored for t
 - **Poses** (blended): relaxed → half-closed when a hold is in reach → fist when gripping or holding an item.
 - **Stamina tint**: skin colour blends to red as stamina drops; blinks dark red when exhausted (MaterialPropertyBlock, no material copies).
 - **Held item**: the item equipped in this hand is shown in the fist (its `PreviewModel`, else a coloured cube), unless the item draws itself (`Item.HasOwnHeldModel`, e.g. the hammer).
-- **Frame**: modelled in a "hand frame" (fingers +Z, palm −Y) and mapped to the OpenXR grip pose (fist axis +Z, right palm −X). Use `positionOffset` / `rotationOffset` to fine-tune in the headset.
+- **Frame**: modelled in a "hand frame" (fingers +Z, palm −Y) and mapped to the controller anchor, which follows the OVR convention (+Z forward along the controller, +Y up; measured on Quest Pro): fingers forward, thumb on top. Held items stick out of the top of the fist (anchor +Y, tilted 20° forward). Use `positionOffset` / `rotationOffset` to fine-tune in the headset.
 
 ---
 
@@ -80,7 +81,7 @@ The grab collider is unchanged by the random look, so gameplay is not affected.
 
 ### 4.1 Model
 - `Item` (abstract): id, display name, colour, icon, charges (−1 = infinite), cooldown, `TryUse → OnUse`, virtual `PreviewModel`, `HasOwnHeldModel`, `Status`.
-- Concrete items: `HammerItem` (melee, animated held model), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold), `PitonItem` (places a hold on a wall), `DoubleJumpItem`, `JetItem` (slow fall).
+- Concrete items: `HammerItem` (melee, animated held model; every monster hit spawns an `ImpactBurst`: short flash + stretched sparks, built in code with `Resources/M_ImpactSpark` + `Tex_SoftDot`), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold), `PitonItem` (places a hold on a wall), `DoubleJumpItem`, `JetItem` (slow fall).
 - `IDamageable`: implemented by monsters, hit by hammer / thrown bar.
 
 ### 4.2 `PlayerInventory`
@@ -89,6 +90,7 @@ Each hand holds **one item or nothing**.
 - Desktop: wheel / 1–9 / 0 selects the right-hand item, E uses it, TAB shows the bar.
 - `Equip(hand, item)` returns `false` and refuses when the hand is currently gripping a hold.
 - Players start **empty-handed** (`equipFirstItem = false`) so both hands can climb.
+- Campaign starting items: hammer + recallable bar (`CampaignEditorTools.BuildCampaignScene`). Several chunks have hold-free bands that need the bar (or a piton), and pickups on the left/right of the rooms.
 
 ### 4.3 World pickups — `ItemPickup`
 - The visual (model → icon sprite → coloured cube) is **laid on the ground** below the pickup point, on a pulsing unlit disc of the item colour (`Resources/M_PickupGlow`).
@@ -175,5 +177,5 @@ Manual VR checks recommended after changes to hands/locomotion (see `Docs/Tests_
 - `DebugPad.Teleport` assumes a `CharacterController`.
 - `PlayerController` + input providers (Player folder) duplicate locomotion features and appear to be legacy (only used in `PlayerTest`); `testscript2` is an empty placeholder.
 - `TestArenaBuilder.ShowLabels` constant triggers warning CS0162.
-- `HandVisual` default placement is derived from the OpenXR grip convention; verify in the headset and tune `rotationOffset` if needed.
+- `DesktopClimbSimulator` (Auto mode) picks PC mode when no headset is active one frame after start (e.g. headset not worn yet); it switches back to VR as soon as `XRSettings.isDeviceActive` becomes true (re-enabling `OVRManager`, which reads the controllers).
 - In desktop mode, ground pickups may be out of reach of the simulated hands.

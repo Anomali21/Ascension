@@ -41,9 +41,9 @@ public class HammerItem : Item
     [SerializeField] private Vector3 desktopRestEuler = new Vector3(-15f, -10f, 0f);
 
     [Tooltip("VR: rest tilt (°), relative to the controller.\n" +
-             "(-60, 0, 0) = handle upright in the fist, head on top, striking face forward when pointing ahead\n" +
-             "(with OpenXR, the controller anchor follows the grip, which is tilted by 60°).")]
-    [SerializeField] private Vector3 vrRestEuler = new Vector3(-60f, 0f, 0f);
+             "(20, 0, 0) = handle out of the top of the fist, tilted 20° forward, head on top, striking face forward\n" +
+             "(the controller anchor uses the OVR convention: +Z forward, +Y up).")]
+    [SerializeField] private Vector3 vrRestEuler = new Vector3(20f, 0f, 0f);
     [Tooltip("VR: wrist offset relative to the controller (m).")]
     [SerializeField] private Vector3 vrOffset = Vector3.zero;
     [Tooltip("Rotation applied to the Blender model so the handle lies along +Y and the striking face points to +Z.")]
@@ -87,6 +87,12 @@ public class HammerItem : Item
             alreadyHit.Add(target);
             Vector3 push = (buffer[i].transform.position - ctx.Origin).normalized * pushForce;
             target.TakeDamage(damage, push);
+
+            // Spark burst on the struck surface, sprayed back toward the player.
+            Collider c = buffer[i];
+            Vector3 hit = c is MeshCollider mc && !mc.convex ? c.bounds.ClosestPoint(center) : c.ClosestPoint(center);
+            if ((hit - center).sqrMagnitude < 1e-6f) hit = c.bounds.center; // hit point inside the collider
+            ImpactBurst.Spawn(hit, ctx.Origin - hit, ImpactBurst.DefaultColor);
         }
         LastHitCount = alreadyHit.Count;
 

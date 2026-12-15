@@ -69,6 +69,13 @@ public class ClimbingLocomotion : MonoBehaviour
     [SerializeField] private bool enableStickWalk = true;
     [SerializeField] private float walkSpeed = 2f;
 
+    [Header("Snap Turn (right stick)")]
+    [Tooltip("Rotation per right-stick flick (degrees), so the player can turn around without turning their body\n" +
+             "(Link cable, small play area). 0 = disabled.")]
+    [SerializeField] private float snapTurnAngle = 45f;
+    [Tooltip("How far the stick must be pushed sideways to trigger a turn (0-1).")]
+    [SerializeField, Range(0.3f, 1f)] private float snapTurnThreshold = 0.7f;
+
     [Header("Safety")]
     [Tooltip("If the player falls below this height, they are moved back to their respawn position.")]
     [SerializeField] private float respawnBelowY = -20f;
@@ -82,6 +89,7 @@ public class ClimbingLocomotion : MonoBehaviour
     private PlayerHealth health;
     private ClimbHand[] hands;          // both hands (found automatically in children)
     private ClimbHand activeHand;       // the hand "carrying" the player (the last one that grabbed)
+    private bool snapTurnArmed = true;  // the stick must come back to the centre between two turns
     private Vector3 velocity;           // current velocity while free
     private Vector3 startPosition;      // respawn point (initial position, then last checkpoint)
 
@@ -184,6 +192,7 @@ public class ClimbingLocomotion : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return; // game paused
 
+        SnapTurn();
         FollowHead();
         if (slowFallTimer > 0f) slowFallTimer -= dt; // the jetpack wears off even if the player grabs something meanwhile
 
@@ -269,6 +278,26 @@ public class ClimbingLocomotion : MonoBehaviour
         }
         // Hit a ceiling: stop going up.
         if ((hit & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f;
+    }
+
+    /// <summary>
+    /// Right-stick snap turn: one flick rotates the rig by <see cref="snapTurnAngle"/> around the head (on the ground)
+    /// or around the hand carrying the player (while climbing, so the grip is kept). Disabled while the right-hand item menu
+    /// is open (it uses the same stick) and while dead.
+    /// </summary>
+    private void SnapTurn()
+    {
+        if (snapTurnAngle <= 0f || (health != null && health.IsDead)) return;
+        float x = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, OVRInput.Controller.RTouch).x;
+        if (inventory != null && inventory.MenuHand != null && inventory.MenuHand == inventory.RightHand) x = 0f;
+        if (Mathf.Abs(x) < 0.3f) { snapTurnArmed = true; return; }
+        if (!snapTurnArmed || Mathf.Abs(x) < snapTurnThreshold) return;
+        snapTurnArmed = false;
+
+        Vector3 pivot = activeHand != null ? activeHand.transform.position : head != null ? head.position : transform.position;
+        controller.enabled = false; // the CharacterController must not fight the direct transform change
+        transform.RotateAround(pivot, Vector3.up, Mathf.Sign(x) * snapTurnAngle);
+        controller.enabled = true;
     }
 
     /// <summary>Walking velocity from the left stick (or desktop keyboard), relative to the gaze direction.</summary>

@@ -21,8 +21,8 @@ using UnityEngine;
 /// <para><b>Coordinate frames</b></para>
 /// <para>
 /// The hand is modelled in a "hand frame" (right hand, palm down, fingers along +Z, thumb on -X, wrist at the origin).
-/// It is mapped to the controller grip pose (OpenXR convention: +Z runs through the closed fist, index side toward +Z,
-/// right palm facing -X) by <see cref="GripFrameRotation"/>. The left hand is the mirror image (scale X = -1).
+/// It is mapped to the controller anchor (OVR convention: +Z points forward along the controller, +Y up;
+/// fingers forward, thumb on top, right palm facing -X) by <see cref="GripFrameRotation"/>. The left hand is the mirror image (scale X = -1).
 /// <see cref="positionOffset"/> / <see cref="rotationOffset"/> allow fine tuning in the Inspector.
 /// </para>
 /// <para>Added automatically by <see cref="ClimbHand"/> when missing.</para>
@@ -63,11 +63,15 @@ public class HandVisual : MonoBehaviour
     private static readonly Vector4 HoverPose = new Vector4(35f, 40f, 25f, 25f);
     private static readonly Vector4 FistPose = new Vector4(85f, 100f, 65f, 55f);
 
-    // Hand frame -> grip frame: fingers (+Z) point to grip -Y, back of the hand (+Y) to grip +X.
-    private static readonly Quaternion GripFrameRotation = Quaternion.LookRotation(Vector3.down, Vector3.right);
+    // Hand frame -> controller anchor (OVR convention: +Z forward along the controller, +Y up):
+    // fingers (+Z) point forward, back of the hand (+Y) to anchor +X, so the thumb (-X) is on top. Checked on Quest Pro.
+    private static readonly Quaternion GripFrameRotation = Quaternion.LookRotation(Vector3.forward, Vector3.right);
 
     // Point (hand frame) where a held bar sits when the fist is closed; it is placed on the anchor origin.
     private static readonly Vector3 FistCenter = new Vector3(0f, -0.028f, 0.1f);
+
+    // Forward tilt (degrees, around anchor X) of items held in the fist.
+    private const float HeldTilt = 20f;
 
     private ClimbHand hand;
     private HandStamina stamina;
@@ -263,9 +267,11 @@ public class HandVisual : MonoBehaviour
         }
         thumbJoints[0].localRotation = thumbBaseRotation;
 
-        // Held items are placed on the anchor origin (center of the fist), along the grip axis (+Z).
+        // Held items are placed on the anchor origin (center of the fist), along the fist axis: anchor +Y (thumb side),
+        // tilted 20° forward like a tool held naturally (same rest tilt as the hammer).
         heldSlot = new GameObject("HeldItem").transform;
         heldSlot.SetParent(root, false);
+        heldSlot.localRotation = Quaternion.Euler(HeldTilt, 0f, 0f);
 
         renderers = root.GetComponentsInChildren<Renderer>();
     }
@@ -305,9 +311,9 @@ public class HandVisual : MonoBehaviour
             Bounds b = ModelUtil.LocalBounds(m);
             float biggest = Mathf.Max(b.size.x, b.size.y, b.size.z);
             float scale = biggest > 0.0001f ? heldItemSize / biggest : 1f;
-            // Align the longest axis of the model with the grip axis (+Z) so it sticks out of the fist.
-            Quaternion align = b.size.y >= b.size.x && b.size.y >= b.size.z ? Quaternion.Euler(90f, 0f, 0f)
-                             : b.size.x >= b.size.z ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+            // Align the longest axis of the model with the fist axis (+Y) so it sticks out of the top of the fist.
+            Quaternion align = b.size.y >= b.size.x && b.size.y >= b.size.z ? Quaternion.identity
+                             : b.size.x >= b.size.z ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.Euler(-90f, 0f, 0f);
             m.transform.localRotation = align;
             m.transform.localScale = Vector3.one * scale;
             m.transform.localPosition = -(align * (b.center * scale));
@@ -320,7 +326,7 @@ public class HandVisual : MonoBehaviour
         Destroy(cube.GetComponent<Collider>());
         cube.name = "Held_" + item.DisplayName;
         cube.transform.SetParent(heldSlot, false);
-        cube.transform.localScale = new Vector3(0.045f, 0.045f, 0.09f);
+        cube.transform.localScale = new Vector3(0.045f, 0.09f, 0.045f);
         cube.GetComponent<Renderer>().material.color = item.Color;
         return cube;
     }

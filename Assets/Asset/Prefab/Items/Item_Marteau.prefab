@@ -61,7 +61,7 @@ MonoBehaviour:
   modelLength: 0.45
   desktopOffset: {x: 0.3, y: -0.4, z: 0.5}
   desktopRestEuler: {x: -15, y: -10, z: 0}
-  vrRestEuler: {x: -60, y: 0, z: 0}
+  vrRestEuler: {x: 20, y: 0, z: 0}
   vrOffset: {x: 0, y: 0, z: 0}
   modelEuler: {x: 0, y: 90, z: 0}
   gripPoint: 0.15

@@ -212,6 +212,8 @@ public static class InteriorChunksBuilder
         const float hw = 4.5f, wallZ = 5f, top = 8f, exitZ = 8f, ceil = 12f;
         ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
         c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.65f, 0.5f);
+        c.Pickup("Jet", new Vector3(-3.5f, 0.6f, 2.8f), 1);
+        c.Pickup("Piton", new Vector3(3.5f, 0.6f, 2.8f), 2);
         c.Ledge(new Vector3(-2.2f, 4f, wallZ - 0.3f), 2f);
         c.CeilingLamp(new Vector3(0f, ceil, 3.5f));
         c.WallLamp(new Vector3(hw, top + 0.2f, 6.5f), 90f);
@@ -225,7 +227,10 @@ public static class InteriorChunksBuilder
         var c = new Chunk("Chunk_Mur_Zigzag", MapChunk.ChunkType.Normal, 2, 4, 1f, 3);
         const float hw = 4.5f, wallZ = 5f, top = 10f, exitZ = 8f, ceil = 14f;
         ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
-        c.Holds(-3f, 3f, 0.9f, top - 0.3f, wallZ, 0.8f, 1.1f);
+        // Hold-free band above the first ledge: throw the bar (or use a piton) to get past it.
+        c.Holds(-3f, 3f, 0.9f, top - 0.3f, wallZ, 0.8f, 1.1f, 4.4f, 6.3f);
+        c.Pickup("DoubleSaut", new Vector3(2.2f, 4.1f, wallZ - 0.3f), 1);
+        c.Pickup("Piton", new Vector3(-3.5f, 0.6f, 2.8f), 2);
         c.Ledge(new Vector3(2.2f, 3.5f, wallZ - 0.3f), 2f);
         c.Ledge(new Vector3(-2.2f, 7f, wallZ - 0.3f), 2f);
         c.CeilingLamp(new Vector3(-2f, ceil, 3.5f));
@@ -242,6 +247,7 @@ public static class InteriorChunksBuilder
         const float hw = 4.5f, wallZ = 5f, top = 10f, exitZ = 8f, ceil = 14f;
         ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
         c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.85f, 0.8f, 3.8f, 6.6f);
+        c.Pickup("DoubleSaut", new Vector3(-3f, 0.6f, 3f), 1);
         c.Ledge(new Vector3(0f, 3.4f, wallZ - 0.3f), 2f);
         c.Pickup("Piton", new Vector3(2f, 0.6f, 3f), 3);
         c.CeilingLamp(new Vector3(0f, ceil, 3.5f));
@@ -265,6 +271,7 @@ public static class InteriorChunksBuilder
         c.Ceiling(-hw - T, hw + T, DoorZ, backZ + T, ceil);
         c.Box("Bloc_Escalade", new Vector3(0f, top / 2f, (wallZ + backZ) / 2f), new Vector3(2f * hw, top, backZ - wallZ), climbMat);
         c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.75f, 0.6f);
+        c.Pickup("Piton", new Vector3(-side * 2.5f, top + 0.6f, 8.5f), 2);
 
         // Exit frame: local +X runs along world -Z (right turn) or +Z (left turn).
         float zMin = DoorZ, zMax = backZ + T;
@@ -285,7 +292,10 @@ public static class InteriorChunksBuilder
         var c = new Chunk("Chunk_Salle_Haute", MapChunk.ChunkType.Normal, 1, 3, 1f, 101);
         const float hw = 6f, wallZ = 11f, top = 9f, exitZ = 13.5f, ceil = 13f;
         ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
-        c.Holds(-4.5f, 4.5f, 0.9f, top - 0.3f, wallZ, 0.8f, 0.9f);
+        // Hold-free band above the ledge: bar or piton needed.
+        c.Holds(-4.5f, 4.5f, 0.9f, top - 0.3f, wallZ, 0.8f, 0.9f, 5.2f, 7.0f);
+        c.Pickup("Piton", new Vector3(-5f, 0.6f, 4f), 2);
+        c.Pickup("Jet", new Vector3(5f, 0.6f, 4f), 1);
         c.Ledge(new Vector3(-3f, 4.5f, wallZ - 0.3f), 2.4f);
         c.CeilingLamp(new Vector3(-3f, ceil, 5f));
         c.CeilingLamp(new Vector3(3f, ceil, 8f));
@@ -319,7 +329,9 @@ public static class InteriorChunksBuilder
         c.Box("Bloc_Escalade", new Vector3(0f, top / 2f, (wallZ + exitZ) / 2f), new Vector3(2f * hw, top, exitZ - wallZ), climbMat);
         c.ExitTunnel(new Vector3(0f, top, exitZ), 0f, -hw - T, hw + T, 0f, ceil - top + T);
 
-        c.Holds(-3f, 3f, 0.9f, top - 0.3f, wallZ, 0.85f, 0.9f);
+        // Hold-free band above the ledge: bar or piton needed.
+        c.Holds(-3f, 3f, 0.9f, top - 0.3f, wallZ, 0.85f, 0.9f, 4.8f, 6.6f);
+        c.Pickup("DoubleSaut", new Vector3(4f, 0.6f, 9f), 1);
         c.Ledge(new Vector3(2f, 4f, wallZ - 0.3f), 2f);
         c.CeilingLamp(new Vector3(0f, ceil, 9f));
         c.WallLamp(new Vector3(-hw, top + 0.2f, 12.25f), -90f);
@@ -342,11 +354,13 @@ public static class InteriorChunksBuilder
         c.Box("Gradin_1", new Vector3(0f, mezz / 2f, (wall1Z + wall2Z) / 2f), new Vector3(2f * hw, mezz, wall2Z - wall1Z), climbMat);
         c.Holds(-5f, 5f, 0.9f, mezz - 0.3f, wall1Z, 0.75f, 0.8f);
         c.Box("Gradin_2", new Vector3(0f, top / 2f, (wall2Z + exitZ) / 2f), new Vector3(2f * hw, top, exitZ - wall2Z), climbMat);
-        c.Holds(-5f, 5f, mezz + 0.9f, top - 0.3f, wall2Z, 0.95f, 1.1f);
+        // Tier 2: sparser holds and a hold-free band above the ledge (bar or piton).
+        c.Holds(-5f, 5f, mezz + 0.9f, top - 0.3f, wall2Z, 0.95f, 1.1f, 9.8f, 11.7f);
         c.Ledge(new Vector3(4f, mezz + 3.5f, wall2Z - 0.3f), 2f);
         c.ExitTunnel(new Vector3(0f, top, exitZ), 0f, -hw - T, hw + T, 0f, ceil - top + T);
 
         c.Pickup("Piton", new Vector3(-5f, mezz + 0.6f, 9.5f), 2);
+        c.Pickup("Jet", new Vector3(5f, mezz + 0.6f, 9.5f), 1);
         c.CeilingLamp(new Vector3(-4f, ceil, 5f));
         c.CeilingLamp(new Vector3(4f, ceil, 10f));
         c.WallLamp(new Vector3(-hw, mezz + 0.2f, 9.5f), -90f);

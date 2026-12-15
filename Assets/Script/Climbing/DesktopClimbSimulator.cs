@@ -132,6 +132,22 @@ public class DesktopClimbSimulator : MonoBehaviour
         Debug.Log("[DesktopClimbSimulator] Mode PC activé (aucun casque détecté).");
     }
 
+    /// <summary>
+    /// Leaves PC mode because a headset became active: releases the simulated grips and keyboard movement,
+    /// re-enables the VR components (OVRManager, camera rig...) and disables this script
+    /// (<see cref="OnDisable"/> then unlocks the cursor and disables the input actions).
+    /// </summary>
+    private void SwitchToVR()
+    {
+        desktopActive = false;
+        leftHand.simulatedGrip = false;
+        rightHand.simulatedGrip = false;
+        locomotion.DesktopMoveInput = Vector2.zero;
+        foreach (Behaviour b in vrOnlyComponents) if (b != null) b.enabled = true;
+        enabled = false;
+        Debug.Log("[DesktopClimbSimulator] Casque détecté : retour au mode VR.");
+    }
+
     private void OnDisable()
     {
         EnableActions(false);
@@ -151,6 +167,10 @@ public class DesktopClimbSimulator : MonoBehaviour
     private void Update()
     {
         if (!desktopActive) return;
+
+        // Auto mode: the headset may only become active after launch (e.g. put on once Play has started).
+        // Without this, PC mode would keep OVRManager disabled and the controllers' buttons would be ignored.
+        if (mode == Mode.Auto && XRSettings.isDeviceActive) { SwitchToVR(); return; }
 
         // 1. Mouse clicks become the hands' "grip".
         leftHand.simulatedGrip = leftGripAction.IsPressed();

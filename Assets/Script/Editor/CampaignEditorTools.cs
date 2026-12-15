@@ -114,7 +114,7 @@ public static class CampaignEditorTools
         var so = new SerializedObject(gen);
         so.FindProperty("library").objectReferenceValue = lib;
         so.ApplyModifiedPropertiesWithoutUndo();
-        GameScenesBuilder.SetStartingItems("Marteau"); // Other items are picked up inside the chunks.
+        GameScenesBuilder.SetStartingItems("Marteau", "Barre"); // Hammer + recallable bar; other items are picked up inside the chunks.
         EditorSceneManager.SaveScene(scene);
         GameScenesBuilder.UpdateBuildSettings();
         Debug.Log("[Campagne] Scène Campaign créée.");
