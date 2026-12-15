@@ -10,7 +10,7 @@ using UnityEngine;
 ///  - La couleur de la main montre l'endurance : vert = pleine, jaune = moitié, rouge = vide
 ///    (et elle clignote quand la main est épuisée).
 ///
-/// D'autres scripts peuvent aussi la modifier : Damage() (monstre), Restore() (canne).
+/// D'autres scripts peuvent aussi la modifier : Damage() (monstre), Restore().
 /// </summary>
 public class HandStamina : MonoBehaviour
 {
@@ -86,7 +86,7 @@ public class HandStamina : MonoBehaviour
         RefreshVisual();
     }
 
-    /// <summary>Rend de l'endurance (ex : la canne). 0.5 = 50 %.</summary>
+    /// <summary>Rend de l'endurance (soin, bonus...). 0.5 = 50 %.</summary>
     public void Restore(float amount)
     {
         stamina = Mathf.Clamp01(stamina + amount);

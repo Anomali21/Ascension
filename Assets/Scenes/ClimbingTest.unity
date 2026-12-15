@@ -2479,12 +2479,12 @@ MonoBehaviour:
   leftHand: {fileID: 0}
   rightHand: {fileID: 0}
   startingItems:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
   - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
+  equipFirstItem: 1
   useAction:
     m_Name: Use Item
     m_Type: 1
@@ -2519,7 +2519,25 @@ MonoBehaviour:
       m_Action: Scroll Items
       m_Flags: 0
     m_Flags: 0
+  showAction:
+    m_Name: Show Inventory
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: ea805012-7968-451e-8dfc-171adf0681bb
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: 683fc880-c48b-47f6-82fc-f84f80ffb90c
+      m_Path: <Keyboard>/tab
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: Show Inventory
+      m_Flags: 0
+    m_Flags: 0
   stickThreshold: 0.5
+  aimOffsetEuler: {x: -60, y: 0, z: 0}
   logUses: 1
 --- !u!114 &1581454181
 MonoBehaviour:

@@ -79,7 +79,6 @@ public static class ClimbingMapBuilder
         Undo.RegisterCreatedObjectUndo(group.gameObject, "Objets à tester");
 
         // À gauche du départ.
-        TestItem("Canne",      new Vector3(-1.8f, 1.1f, 0.5f), 0, group);
         TestItem("Piton",      new Vector3(-3.0f, 1.1f, 0.5f), 5, group);
         TestItem("DoubleSaut", new Vector3(-4.2f, 1.1f, 0.5f), 0, group);
         // À droite du départ.

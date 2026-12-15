@@ -24,7 +24,7 @@ public static class TestArenaBuilder
     private const string ItemsFolder = "Assets/Asset/Prefab/Items/";
     private const string MatFolder = "Assets/Asset/Climbing/Map";
 
-    private static readonly string[] AllItems = { "Canne", "Piton", "DoubleSaut", "Barre", "Jet", "Marteau" };
+    private static readonly string[] AllItems = { "Piton", "DoubleSaut", "Barre", "Jet", "Marteau" };
 
     private static Transform root;
     private static GameObject holdPrefab;
@@ -109,7 +109,7 @@ public static class TestArenaBuilder
         Label("3. OBJETS\nramasse-les (ils reviennent après 3 s)", o + new Vector3(0f, 5f, -2f), 0.25f, z);
         ZoneLight(o + new Vector3(0f, 5f, -2f), z, 12f);
         for (int i = 0; i < AllItems.Length; i++)
-            Pickup(AllItems[i], o + new Vector3(-3.75f + i * 1.5f, 1.2f, -3f), z);
+            Pickup(AllItems[i], o + new Vector3(-3f + i * 1.5f, 1.2f, -3f), z);
         Box("Mur_Nu_Piton", o + new Vector3(0f, 4f, 1f), new Vector3(6f, 8f, 1f), wallMat, z);
         Label("mur sans prise : plante des pitons !", o + new Vector3(0f, 2.5f, 0.4f), 0.15f, z);
         Box("Mur_Lointain_Barre", o + new Vector3(0f, 5f, 20f), new Vector3(10f, 10f, 1f), wallMat, z);

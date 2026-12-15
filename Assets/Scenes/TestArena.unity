@@ -946,7 +946,6 @@ MonoBehaviour:
   target: {fileID: 228025002}
   monsterPrefab: {fileID: 4478050277569563354, guid: b44deb4da2ae73743a9af25ae55440b0, type: 3}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -1157,7 +1156,6 @@ MonoBehaviour:
   target: {fileID: 0}
   monsterPrefab: {fileID: 0}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -1622,6 +1620,7 @@ MonoBehaviour:
   amount: 0
   pickupRadius: 0.6
   respawnDelay: 3
+  visualSize: 0.35
 --- !u!1001 &176403978
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1733,7 +1732,6 @@ MonoBehaviour:
   target: {fileID: 28988158}
   monsterPrefab: {fileID: 0}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -2458,6 +2456,7 @@ MonoBehaviour:
   amount: 0
   pickupRadius: 0.6
   respawnDelay: 3
+  visualSize: 0.35
 --- !u!1 &271389892
 GameObject:
   m_ObjectHideFlags: 0
@@ -2506,6 +2505,7 @@ MonoBehaviour:
   amount: 0
   pickupRadius: 0.6
   respawnDelay: 3
+  visualSize: 0.35
 --- !u!1001 &286800204
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3972,6 +3972,7 @@ MonoBehaviour:
   zone: {fileID: 0}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.12
+  bodyRadius: 0.15
   returnSpeed: 2
 --- !u!23 &452033639
 MeshRenderer:
@@ -4438,6 +4439,7 @@ MonoBehaviour:
   amount: 0
   pickupRadius: 0.6
   respawnDelay: 3
+  visualSize: 0.35
 --- !u!1001 &532705088
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4673,7 +4675,6 @@ MonoBehaviour:
   target: {fileID: 0}
   monsterPrefab: {fileID: 0}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -6504,6 +6505,7 @@ MonoBehaviour:
   amount: 0
   pickupRadius: 0.6
   respawnDelay: 3
+  visualSize: 0.35
 --- !u!1001 &799319456
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7712,7 +7714,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1936872198}
-  - {fileID: 1762072845}
   - {fileID: 530318109}
   - {fileID: 265911097}
   - {fileID: 271389893}
@@ -7772,7 +7773,6 @@ MonoBehaviour:
   target: {fileID: 314703491}
   monsterPrefab: {fileID: 6422535868793705570, guid: 82cc0a26191ca284bb6517d0f9043929, type: 3}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -8202,7 +8202,6 @@ MonoBehaviour:
   target: {fileID: 0}
   monsterPrefab: {fileID: 0}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -13499,7 +13498,6 @@ MonoBehaviour:
   leftHand: {fileID: 0}
   rightHand: {fileID: 0}
   startingItems:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -13558,6 +13556,7 @@ MonoBehaviour:
       m_Flags: 0
     m_Flags: 0
   stickThreshold: 0.5
+  aimOffsetEuler: {x: -60, y: 0, z: 0}
   logUses: 1
 --- !u!114 &1581454181
 MonoBehaviour:
@@ -14357,7 +14356,6 @@ MonoBehaviour:
   target: {fileID: 0}
   monsterPrefab: {fileID: 0}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -14499,7 +14497,6 @@ MonoBehaviour:
   target: {fileID: 0}
   monsterPrefab: {fileID: 0}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -14663,7 +14660,6 @@ MonoBehaviour:
   target: {fileID: 0}
   monsterPrefab: {fileID: 0}
   items:
-  - {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
@@ -14988,54 +14984,6 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1 &1762072844
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1762072845}
-  - component: {fileID: 1762072846}
-  m_Layer: 0
-  m_Name: Ramasser_Canne
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1762072845
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1762072844}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -3.75, y: 1.2, z: -3}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1011080750}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1762072846
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1762072844}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 300dc011ea23a4b46a44ee17c69bf564, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  itemPrefab: {fileID: 2837049022753488068, guid: 0162c78d5d34f71428acdf0709f9381b, type: 3}
-  amount: 0
-  pickupRadius: 0.6
-  respawnDelay: 3
 --- !u!1001 &1770313285
 PrefabInstance:
   m_ObjectHideFlags: 0

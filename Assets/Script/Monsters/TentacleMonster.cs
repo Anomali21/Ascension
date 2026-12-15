@@ -271,7 +271,19 @@ public class TentacleMonster : Monster
     private void PickAnchor(Tentacle t)
     {
         Vector3 rest = transform.TransformDirection(t.restDir);
-        // Vers l'extérieur + vers la surface + un peu dans le sens de la marche (les tentacules "tirent" le corps).
+        // Accroche loin du corps : on part d'un point écarté (vers l'extérieur + sens de la marche)
+        // et on vise la surface en dessous. Les tentacules sont ainsi bien étirées.
+        Vector3 outward = Vector3.ProjectOnPlane(rest + moveDir * 0.5f, surfaceNormal);
+        Vector3 origin = transform.position + outward.normalized * tentacleReach * 0.55f;
+        if (outward.sqrMagnitude > 0.01f
+            && !RaycastWorld(transform.position, origin - transform.position, (origin - transform.position).magnitude, out _)
+            && RaycastWorld(origin, -surfaceNormal, tentacleReach, out RaycastHit far))
+        {
+            t.anchor = far.point;
+            t.anchored = true;
+            return;
+        }
+        // Sinon (mur juste à côté...) : vers l'extérieur + vers la surface + un peu dans le sens de la marche.
         Vector3 dir = (rest * 0.8f - surfaceNormal * 0.9f + moveDir * 0.6f).normalized;
         if (RaycastWorld(transform.position, dir, tentacleReach * 1.2f, out RaycastHit hit))
         {
@@ -373,6 +385,10 @@ public class TentacleMonster : Monster
 
     private void CreateTentacles()
     {
+        // Supprime d'anciennes tentacules enregistrées dans le prefab (sinon elles restent figées).
+        foreach (LineRenderer old in GetComponentsInChildren<LineRenderer>(true))
+            if (old.name.StartsWith("Tentacule_")) { old.gameObject.SetActive(false); Destroy(old.gameObject); }
+
         tentacles = new Tentacle[tentacleCount];
         Material mat = tentacleMaterial;
         if (mat == null)
