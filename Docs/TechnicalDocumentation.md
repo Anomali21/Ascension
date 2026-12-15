@@ -68,7 +68,7 @@ Procedural box-built hand (palm, 4 three-segment fingers, thumb), mirrored for t
 Tag component (+ trigger collider) recognised by `ClimbHand`. Features: hover/grab highlight colours, `StaminaDrainMultiplier`.
 
 **Random look** (`randomLook`, on by default in `ClimbHold_Rock.prefab`):
-- `Awake`: picks one of the 6 generated meshes (`Prise_Bloc`, `Reglette`, `Bac`, `Pincette`, `Plat`, `Double`) and a colour (palette avoids the yellow/green highlight colours).
+- `Awake`: picks one of the 6 generated meshes (`Prise_Bloc`, `Reglette`, `Bac`, `Pincette`, `Plat`, `Double`) and a light-red tint (3 close shades, glossy smoothness 0.88, faint glow 0.06) so holds read clearly and shine under the headlamp.
 - `Start` (after campaign chunks are positioned): finds the nearest surface (6 axis raycasts) and orients the hold so its back (+Z) lies against it, with a random roll.
 - Glow: the `M_Hold` material has emission enabled at asset level (required so the shader variant is not stripped from Quest builds); emission increases on hover/grab.
 
@@ -111,12 +111,14 @@ Each hand holds **one item or nothing**.
 - `ChunkLibrary` (ScriptableObject) lists chunk prefabs.
 - `CampaignGenerator` (execution order −100): seeded chain Depart → Normal… (rest every N) → Arrivee, weighted draws, overlap rejection, then calls `WorldUV.Apply` on each spawned chunk.
 - Chunk frame convention: entry at (0,0,0), facing +Z, wall front at z = 1.5 m.
+- Interior chunks (`InteriorChunksBuilder`): `Chunk_Salle_Haute` (tall hall, 12 m ceiling), `Chunk_Couloir_Puits` (low 2.4 m corridor opening onto a wide shaft), `Chunk_Atrium` (16 m wide atrium, two tiers with a mezzanine), `Chunk_Salle_Repos_Interieure` (rest room with checkpoint and pickups). Mostly large volumes with a few narrow passages; all are in `ChunkLibrary` and used by the generator (60-seed check: no overlaps).
 
 ## 8. Rendering & ambience
 - **Head lamp** (`HeadLamp`): warm spot (ForcePixel, hard shadows) + short-range aura under `CenterEyeAnchor`, added to every scene with a player; an existing scene lamp is kept. URP additional-lights-per-object limit raised to 8.
 - **Textures** (`MapTextureGenerator`): procedural seamless 512² rock (walls/tunnels) and stone slabs (floors) + normal maps. Floors use `M_Map_Sol`; ledges (`M_Map_Rebord`) are intentionally untextured to stand out.
 - **World UVs** (`WorldUV`): at runtime, built-in cubes with a textured `M_Map_*` material get a mesh whose UVs are in metres (cached per scale), so textures keep a constant size. The Scene view still shows stretched textures in edit mode; this is expected.
 - Dark ambience (`DarkAmbiance`): fog, flat dim ambient, weak moon, headlamp.
+- Training arena (`TestArenaBuilder.ApplyBrightAmbience`): brighter ambient (0.32), light fog (0.012), directional light 0.9, zone lamps intensity 3.
 
 ---
 
@@ -130,6 +132,7 @@ Each hand holds **one item or nothing**.
 | Escalade > Appliquer l'ambiance sombre | `DarkAmbiance` | Ambience settings + headlamp in the open scene |
 | Escalade > Construire la map de test (tour) | `ClimbingMapBuilder` | `ClimbingTower` map (sections A–F, seed 42) |
 | Escalade > Construire l'aire d'essais | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
+| Campagne > Créer les bouts intérieurs | `InteriorChunksBuilder` | 4 interior chunks in `Assets/Asset/Prefab/Chunks/` + library refresh |
 | Campagne > … | `CampaignEditorTools` | Chunk template, example chunks, library refresh, Campaign scene; custom `MapChunk` inspector with validation |
 | Jeu > … | `GameScenesBuilder` | MainMenu scene and Build Settings order |
 
@@ -138,7 +141,7 @@ All generators are re-runnable: they overwrite their own assets, and scene insta
 ---
 
 ## 10. Testing
-19 NUnit tests in `Assets/Tests/Editor` (Window > General > Test Runner > EditMode > Run All):
+NUnit tests (23 cases at the time of writing; `Chunk_IsValid` runs once per library chunk) in `Assets/Tests/Editor` (Window > General > Test Runner > EditMode > Run All):
 - `CampaignTests`: library completeness, difficulty coverage, chunk validity, generation (structure, joints, no overlap, determinism, rest insertion).
 - `GameplayTests`: enters Play mode once; hammer kills / front-only hits, pickup, main menu navigation, campaign spawn, death menu.
 - `ProjectSetupTests`: build settings order, menu targets, starting items, test items in ClimbingTower.
