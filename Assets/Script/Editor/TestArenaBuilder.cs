@@ -70,6 +70,7 @@ public static class TestArenaBuilder
             Undo.RecordObject(player.transform, "Placer le joueur");
             player.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         }
+        ApplyBrightAmbience();
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
         Debug.Log("[TestArenaBuilder] Aire d'essais construite.");
     }
@@ -202,7 +203,7 @@ public static class TestArenaBuilder
             Hold(o + new Vector3(w / 2f - 0.28f, y, 1f - (y % 1.2f)), z);
             Hold(o + new Vector3(1.5f - (y % 1.2f), y, -w / 2f + 0.28f), z);
         }
-        ZoneLight(o + new Vector3(0f, 3.5f, 0f), z, 7f, 0.8f, new Color(0.6f, 0.2f, 0.25f)); // Eerie red light.
+        ZoneLight(o + new Vector3(0f, 3.5f, 0f), z, 7f, 1.8f, new Color(0.6f, 0.2f, 0.25f)); // Eerie red light.
         Zone("Zone_Salle", o + new Vector3(0f, h / 2f, 0f), new Vector3(w - 0.4f, h + 0.4f, w - 0.4f), z);
         Spawner(MonstersFolder + "TentacleMonster.prefab", o + new Vector3(2f, 0.5f, -2.5f), z);
     }
@@ -282,14 +283,40 @@ public static class TestArenaBuilder
     }
 
     // Adds a shadowless point light (warm by default) to light a zone.
-    private static void ZoneLight(Vector3 pos, Transform parent, float range, float intensity = 1.5f, Color? color = null)
+    /// <summary>
+    /// Bright, readable lighting for the training arena (unlike the dark campaign ambience):
+    /// light ambient, thin fog, a stronger neutral directional light and a light-grey background.
+    /// </summary>
+    public static void ApplyBrightAmbience()
+    {
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.32f, 0.32f, 0.36f);
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = 0.012f;
+        RenderSettings.fogColor = new Color(0.35f, 0.36f, 0.4f);
+        RenderSettings.reflectionIntensity = 0.6f;
+        foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+        {
+            if (l.type != LightType.Directional) continue;
+            l.color = new Color(1f, 0.96f, 0.9f);
+            l.intensity = 0.9f;
+        }
+        foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+        {
+            c.clearFlags = CameraClearFlags.SolidColor;
+            c.backgroundColor = RenderSettings.fogColor;
+        }
+    }
+
+    private static void ZoneLight(Vector3 pos, Transform parent, float range, float intensity = 3f, Color? color = null)
     {
         var go = new GameObject("Lampe_Zone");
         go.transform.SetParent(parent, false);
         go.transform.position = pos;
         var l = go.AddComponent<Light>();
         l.type = LightType.Point;
-        l.range = range;
+        l.range = range * 1.5f; // wide, overlapping pools of light: the arena must be easy to read
         l.intensity = intensity;
         l.color = color ?? new Color(1f, 0.8f, 0.55f);
         l.shadows = LightShadows.None;
