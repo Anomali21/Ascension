@@ -87,7 +87,8 @@ public static class InteriorChunksBuilder
         string name = System.IO.Path.GetFileNameWithoutExtension(path);
         var c = new Chunk(name, MapChunk.ChunkType.Normal, 1, 5, 1f, 7);
         ClimbRoom(c, hw: 4f, wallZ: 5f, top: 6f, exitZ: 8f, ceil: 10f);
-        c.Holds(-2.5f, 2.5f, 0.9f, 5.7f, 5f, 0.75f, 0.6f);
+        // Hold-free band (2.8 to 4.3 m): shows how to leave room for the thrown bar.
+        c.Holds(-2.5f, 2.5f, 0.9f, 5.7f, 5f, 0.75f, 0.6f, 2.8f, 4.3f);
         c.CeilingLamp(new Vector3(0f, 10f, 3.5f));
         c.Sortie(new Vector3(0f, 6f, 8f), 0f);
         return c.Save(path);
@@ -205,13 +206,14 @@ public static class InteriorChunksBuilder
     //  Climbing chunks
     // ------------------------------------------------------------------
 
-    /// <summary>Easy 8 m wall with a resting ledge.</summary>
+    /// <summary>Easy 8 m wall with a resting ledge and a short hold-free band (4.7 to 6.2 m) for the bar.</summary>
     private static void BuildEasyWall()
     {
         var c = new Chunk("Chunk_Mur_Facile", MapChunk.ChunkType.Normal, 1, 2, 1f, 2);
         const float hw = 4.5f, wallZ = 5f, top = 8f, exitZ = 8f, ceil = 12f;
         ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
-        c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.65f, 0.5f);
+        // Short hold-free band above the ledge: a first, easy use of the bar (or a piton).
+        c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.65f, 0.5f, 4.7f, 6.2f);
         c.Pickup("Jet", new Vector3(-3.5f, 0.6f, 2.8f), 1);
         c.Pickup("Piton", new Vector3(3.5f, 0.6f, 2.8f), 2);
         c.Ledge(new Vector3(-2.2f, 4f, wallZ - 0.3f), 2f);
@@ -270,7 +272,8 @@ public static class InteriorChunksBuilder
         c.Box("Mur_Fond", new Vector3(0f, ceil / 2f, backZ + T / 2f), new Vector3(2f * hw + 2f * T, ceil, T), shellMat);
         c.Ceiling(-hw - T, hw + T, DoorZ, backZ + T, ceil);
         c.Box("Bloc_Escalade", new Vector3(0f, top / 2f, (wallZ + backZ) / 2f), new Vector3(2f * hw, top, backZ - wallZ), climbMat);
-        c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.75f, 0.6f);
+        // Hold-free band (2.6 to 4.1 m): throw the bar from the floor to bridge it.
+        c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.75f, 0.6f, 2.6f, 4.1f);
         c.Pickup("Piton", new Vector3(-side * 2.5f, top + 0.6f, 8.5f), 2);
 
         // Exit frame: local +X runs along world -Z (right turn) or +Z (left turn).

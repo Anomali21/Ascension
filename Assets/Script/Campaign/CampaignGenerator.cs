@@ -12,7 +12,8 @@ using UnityEngine;
 /// </para>
 /// <para>
 /// Each chunk's Entree is snapped onto the previous chunk's Sortie. Candidates whose bounds overlap already
-/// placed chunks (e.g. a turn looping back onto the map) are rejected and another one is tried.
+/// placed chunks (e.g. a turn looping back onto the map) are rejected and another one is tried. Candidates whose
+/// junction is blocked (the previous exit opens onto one of their walls) are always rejected.
 /// </para>
 /// <para>
 /// Same seed = same campaign (the seed comes from the main menu through <see cref="GameSession"/>).
@@ -123,16 +124,71 @@ public class CampaignGenerator : MonoBehaviour
             MapChunk prefab = Pick(pool);
             MapChunk chunk = Spawn(prefab, prev);
             if (chunk == null) return null;
-            if (!Overlaps(chunk)) { Commit(chunk); return chunk; }
-            // Overlap (e.g. a turn that loops back onto the map) -> try another chunk.
+            bool passable = PassageClear(prev, chunk, out string blocker);
+            if (passable && !Overlaps(chunk)) { Commit(chunk); return chunk; }
+            if (!passable)
+                Debug.LogWarning($"[Campagne] {prefab.name} rejeté après {prefabOf[prev].name} : la sortie donne contre « {blocker} ».");
+            // Overlap (e.g. a turn that loops back onto the map) or blocked junction -> try another chunk.
             Placed.Remove(chunk);
             DestroyChunk(chunk);
             pool.Remove(prefab);
         }
-        Debug.LogWarning("[Campagne] Tous les bouts chevauchent la map : on garde le premier quand même.");
-        var forced = Spawn(Pick(candidates), prev);
-        Commit(forced);
-        return forced;
+
+        // Last resort: accept an overlap, but never a blocked junction (the player would be stuck).
+        Debug.LogWarning("[Campagne] Tous les bouts chevauchent la map ou bloquent la sortie : on garde le premier passable.");
+        foreach (MapChunk prefab in candidates)
+        {
+            MapChunk chunk = Spawn(prefab, prev);
+            if (chunk == null) continue;
+            if (PassageClear(prev, chunk, out _)) { Commit(chunk); return chunk; }
+            Placed.Remove(chunk);
+            DestroyChunk(chunk);
+        }
+        Debug.LogError("[Campagne] Aucun bout ne laisse passer le joueur après " + prefabOf[prev].name + ".");
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    //  Junction check
+    // ------------------------------------------------------------------
+
+    private const float PassageRadius = 0.25f;   // player body radius used by the probe (m)
+    private const float PassageHeadroom = 1.5f;  // the probe checks from 0.2 m to PassageHeadroom + radius above the floor
+    private const float PassageBehind = 0.6f;    // starts this far before the previous chunk's Sortie
+    private const float PassageAhead = 3f;       // and ends this far past the new chunk's Entree
+
+    /// <summary>
+    /// Checks that the player can walk from <paramref name="prev"/>'s Sortie into <paramref name="chunk"/>:
+    /// a body-sized capsule is swept (in 0.2 m steps) from just before the Sortie to <see cref="PassageAhead"/> m
+    /// past the Entree, and must not touch any solid collider of either chunk (e.g. a climbing wall built right
+    /// against the Entree, which would face the previous chunk's exit tunnel).
+    /// </summary>
+    /// <param name="prev">Chunk the player comes from (null = first chunk, always clear).</param>
+    /// <param name="chunk">Newly aligned chunk.</param>
+    /// <param name="blocker">Name of the first blocking collider, or null.</param>
+    /// <returns>True if the junction is walkable.</returns>
+    private static bool PassageClear(MapChunk prev, MapChunk chunk, out string blocker)
+    {
+        blocker = null;
+        if (prev == null || prev.Sortie == null || chunk.Entree == null) return true;
+
+        Vector3 lift = Vector3.up * 0.02f;
+        Vector3 from = prev.Sortie.position - prev.Sortie.forward * PassageBehind + lift;
+        Vector3 to = chunk.Entree.position + chunk.Entree.forward * PassageAhead + lift;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(from, to) / 0.2f));
+        for (int i = 0; i <= steps; i++)
+        {
+            Vector3 p = Vector3.Lerp(from, to, i / (float)steps);
+            Collider[] hits = Physics.OverlapCapsule(p + Vector3.up * (0.2f + PassageRadius), p + Vector3.up * PassageHeadroom,
+                                                     PassageRadius, ~0, QueryTriggerInteraction.Ignore);
+            foreach (Collider h in hits)
+            {
+                if (!h.transform.IsChildOf(prev.transform) && !h.transform.IsChildOf(chunk.transform)) continue;
+                blocker = h.name;
+                return false;
+            }
+        }
+        return true;
     }
 
     // Maps each placed instance to the prefab it was instantiated from (used by avoidRepeat).

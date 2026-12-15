@@ -65,6 +65,8 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 
 - L'Entree est en (0, 0, 0) et regarde vers +Z ; le mur de la porte est à **z = 1,5**.
 - Le haut du bloc est la **galerie** ; la Sortie est au fond de la galerie, à l'entrée du tunnel.
+- **Laisse au moins 3 m libres devant l'Entree** (sol de la salle, puis la porte en z = 1,5) : le tunnel du bout précédent débouche là. Un mur collé à l'Entree bloquerait le joueur ; le générateur refuse alors le bout (message « rejeté … la sortie donne contre … » dans la Console).
+- **Trous pour la barre** : laisse une bande sans prises de 1,5 à 2 m de haut sur le mur (au-dessus d'un rebord, c'est idéal) ; le joueur y plante la barre pour passer. Les bouts fournis en ont presque tous.
 - Pour le confort (claustrophobie) : salles **larges**, plafond **à environ 4 m au-dessus** du point le plus haut où l'on marche, bien éclairées. Les passages étroits restent rares et courts.
 
 ## Bouts fournis
@@ -95,7 +97,7 @@ Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. 
 
 ## Bon à savoir
 
-- **Chevauchements** : si un bout rentre dans une partie déjà posée (ex : trop de virages du même côté), le générateur essaie un autre bout. Plus tu as de bouts variés, mieux c'est.
+- **Chevauchements et sorties bouchées** : si un bout rentre dans une partie déjà posée (ex : trop de virages du même côté), ou si la sortie du bout précédent donne contre un de ses murs, le générateur essaie un autre bout. Plus tu as de bouts variés, mieux c'est.
 - **Monstres** : tu peux mettre une zone (`MonsterZone`) et un `MonsterSpawner` dans un bout, comme dans `ClimbingMapBuilder`.
 - **Checkpoints** : n'importe quel bout peut en contenir un (composant `Checkpoint` + BoxCollider), pas seulement les Repos.
 - **Taille** : garde la silhouette verte (1,8 m) en tête. Dans les bouts fournis, il y a UNE prise tous les 0,65 m (facile) à 0,95 m (dur), en alternant gauche et droite.
