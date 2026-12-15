@@ -84,6 +84,7 @@ public class ClimbHand : MonoBehaviour
     // ---- État de la main ----
     private bool gripHeld;               // grip actuellement serré (avec hystérésis)
     private bool pickupLock;             // vrai si ce grip a servi à ramasser un objet
+    private PlayerInventory inventory;   // used to know whether this hand holds an item
 
     // Ce qu'on peut attraper (survolé) : une prise ClimbHold OU une surface plate.
     private ClimbHold hoveredHold;
@@ -102,6 +103,9 @@ public class ClimbHand : MonoBehaviour
 
     /// <summary>Vrai si la main est accrochée (prise ou surface plate).</summary>
     public bool IsGrabbing => isGrabbing;
+
+    /// <summary>True when the inventory has an item equipped in this hand (such a hand cannot grab holds).</summary>
+    public bool HoldsItem => inventory != null && inventory.ItemIn(this) != null;
 
     /// <summary>Vrai si la dernière chose lâchée était une surface plate (pas une prise).</summary>
     public bool LastReleaseWasFlatSurface { get; private set; }
@@ -142,6 +146,10 @@ public class ClimbHand : MonoBehaviour
 
         stamina = GetComponent<HandStamina>();
         if (stamina == null) stamina = gameObject.AddComponent<HandStamina>();
+
+        // Hand model (replaces the stamina sphere) and inventory lookup for the "empty hand to climb" rule.
+        if (GetComponent<HandVisual>() == null) gameObject.AddComponent<HandVisual>();
+        inventory = GetComponentInParent<PlayerInventory>();
     }
 
     private void Update()
@@ -164,7 +172,8 @@ public class ClimbHand : MonoBehaviour
         if (justPressed && !IsGrabbing && !GrabBlocked && ItemPickup.TryPickupWith(this)) { pickupLock = true; Vibrate(); }
 
         // Pas besoin de chercher une prise si on en tient déjà une.
-        if (!IsGrabbing) FindTarget();
+        // A hand holding an item cannot grab holds or surfaces: no hover either, so nothing is highlighted.
+        if (!IsGrabbing) { if (HoldsItem) SetHovered(null, null); else FindTarget(); }
 
         if (IsGrabbing && (justReleased || stamina.IsExhausted || !GrabTargetValid))
         {

@@ -33,7 +33,7 @@ public class PlayerInventory : MonoBehaviour
     [Header("Objets de départ (prefabs)")]
     [SerializeField] private Item[] startingItems;
     [Tooltip("Au départ, la main droite tient le 1er objet (sinon : rien en main).")]
-    [SerializeField] private bool equipFirstItem = true;
+    [SerializeField] private bool equipFirstItem = false;
 
     [Header("Contrôles PC")]
     [SerializeField] private InputAction useAction = new InputAction("Use Item", InputActionType.Button, "<Keyboard>/e");
@@ -269,9 +269,17 @@ public class PlayerInventory : MonoBehaviour
     /// <summary>
     /// Met cet objet (null = rien) dans cette main. Un objet ne peut être que dans UNE main :
     /// s'il était dans l'autre, l'autre main se retrouve vide.
+    /// Returns false (and does nothing) when giving an item to a hand that is currently gripping a hold.
     /// </summary>
-    public void Equip(ClimbHand hand, Item item)
+    public bool Equip(ClimbHand hand, Item item)
     {
+        // A hand hanging on a hold cannot take an item (an item-holding hand cannot climb).
+        if (item != null && hand != null && hand.IsGrabbing)
+        {
+            if (logUses) Debug.Log($"[Inventaire] Main {(hand == leftHand ? "gauche" : "droite")} accrochée : impossible de prendre {item.DisplayName}");
+            Buzz(hand);
+            return false;
+        }
         bool left = hand != null && hand == leftHand;
         if (item != null)
         {
@@ -283,6 +291,7 @@ public class PlayerInventory : MonoBehaviour
         lastChangeTime = Time.time;
         if (logUses) Debug.Log($"[Inventaire] Main {(left ? "gauche" : "droite")} : {(item != null ? item.DisplayName : "rien")}");
         Changed?.Invoke();
+        return true;
     }
 
     private float hapticStopTime;

@@ -56,6 +56,12 @@ public abstract class Item : MonoBehaviour
 
     /// <summary>Modèle 3D de l'objet (pour l'afficher au sol, à ramasser). null = pas de modèle.</summary>
     public virtual GameObject PreviewModel => null;
+
+    /// <summary>
+    /// True when the item renders its own model while equipped (e.g. the hammer, which animates its swing).
+    /// <see cref="HandVisual"/> then skips its generic in-fist visual for this item.
+    /// </summary>
+    public virtual bool HasOwnHeldModel => false;
     public int Charges => charges;
     public bool InfiniteCharges => charges < 0;
     public float CooldownRemaining => Mathf.Max(0f, nextUseTime - Time.time);

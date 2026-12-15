@@ -13503,7 +13503,7 @@ MonoBehaviour:
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
   - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
-  equipFirstItem: 1
+  equipFirstItem: 0
   useAction:
     m_Name: Use Item
     m_Type: 1

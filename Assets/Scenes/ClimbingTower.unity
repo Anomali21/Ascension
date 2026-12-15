@@ -10358,7 +10358,7 @@ MonoBehaviour:
   rightHand: {fileID: 0}
   startingItems:
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
-  equipFirstItem: 1
+  equipFirstItem: 0
   useAction:
     m_Name: Use Item
     m_Type: 1

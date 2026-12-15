@@ -106,6 +106,9 @@ public class HammerItem : Item
     private ClimbHand holdingHand;    // VR : main qui tient le marteau
 
     public override GameObject PreviewModel => model;
+
+    /// <inheritdoc />
+    public override bool HasOwnHeldModel => true;
     private float swingStart = -10f;
 
     /// <summary>Le marteau est-il en train de frapper ? (pratique pour tester)</summary>

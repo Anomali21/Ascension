@@ -54,7 +54,8 @@ public class HandStamina : MonoBehaviour
     private void Awake()
     {
         hand = GetComponent<ClimbHand>();
-        if (visual == null) visual = CreateSphere();
+        // No sphere when a HandVisual draws the hand (stamina is shown as the hand tint instead).
+        if (visual == null && GetComponent<HandVisual>() == null) visual = CreateSphere();
         block = new MaterialPropertyBlock();
     }
 
@@ -100,6 +101,16 @@ public class HandStamina : MonoBehaviour
     // ------------------------------------------------------------------
     //  Visuel
     // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Removes the built-in stamina sphere. Called by <see cref="HandVisual"/>, which shows stamina
+    /// on the hand model instead (the stamina value itself keeps working).
+    /// </summary>
+    public void DisableBuiltInVisual()
+    {
+        if (visual != null && visual.name == "HandStaminaVisual") Destroy(visual.gameObject);
+        visual = null;
+    }
 
     private void RefreshVisual()
     {
