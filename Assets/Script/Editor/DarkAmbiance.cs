@@ -57,30 +57,10 @@ public static class DarkAmbiance
         var player = Object.FindFirstObjectByType<ClimbingLocomotion>();
         if (player == null) return;
         Transform head = player.transform.Find("TrackingSpace/CenterEyeAnchor");
-        if (head == null) return;
-        if (head.Find("Lampe frontale") != null) return;
-
-        var go = new GameObject("Lampe frontale");
-        Undo.RegisterCreatedObjectUndo(go, "Lampe");
-        go.transform.SetParent(head, false);
-        go.transform.localPosition = new Vector3(0f, 0.08f, 0.05f);
-        var lamp = go.AddComponent<Light>();
-        lamp.type = LightType.Spot;
-        lamp.color = new Color(1f, 0.88f, 0.7f);
-        lamp.intensity = 6f;
-        lamp.range = 16f;
-        lamp.spotAngle = 75f;
-        lamp.innerSpotAngle = 35f;
-        lamp.shadows = LightShadows.Hard; // ombres simples : moins coûteux sur Quest
-
-        // Petite lumière autour du joueur pour voir ses mains et le mur tout proche.
-        var aura = new GameObject("Lueur proche");
-        aura.transform.SetParent(head, false);
-        var p = aura.AddComponent<Light>();
-        p.type = LightType.Point;
-        p.color = new Color(1f, 0.85f, 0.7f);
-        p.intensity = 0.6f;
-        p.range = 2.5f;
-        p.shadows = LightShadows.None;
+        if (head == null || head.Find(HeadLamp.LampName) != null) return;
+        Light lamp = HeadLamp.Attach(head); // même lampe que celle ajoutée en jeu
+        Undo.RegisterCreatedObjectUndo(lamp.gameObject, "Lampe");
+        Transform aura = head.Find(HeadLamp.AuraName);
+        if (aura != null) Undo.RegisterCreatedObjectUndo(aura.gameObject, "Lampe");
     }
 }
