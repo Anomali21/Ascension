@@ -83,6 +83,7 @@ public class ClimbHand : MonoBehaviour
 
     // ---- État de la main ----
     private bool gripHeld;               // grip actuellement serré (avec hystérésis)
+    private bool pickupLock;             // vrai si ce grip a servi à ramasser un objet
 
     // Ce qu'on peut attraper (survolé) : une prise ClimbHold OU une surface plate.
     private ClimbHold hoveredHold;
@@ -157,6 +158,11 @@ public class ClimbHand : MonoBehaviour
         bool justPressed = gripHeld && !wasHeld;
         bool justReleased = !gripHeld && wasHeld;
 
+        // Ramassage : grip serré près d'un objet au sol -> on le prend (et on n'attrape rien d'autre
+        // tant que le grip reste serré, sinon la main s'accrocherait aussi au sol).
+        if (!gripHeld) pickupLock = false;
+        if (justPressed && !IsGrabbing && !GrabBlocked && ItemPickup.TryPickupWith(this)) { pickupLock = true; Vibrate(); }
+
         // Pas besoin de chercher une prise si on en tient déjà une.
         if (!IsGrabbing) FindTarget();
 
@@ -165,7 +171,7 @@ public class ClimbHand : MonoBehaviour
             // On lâche : grip relâché, main épuisée, ou prise disparue.
             Release();
         }
-        else if (!IsGrabbing && HasHoverTarget && stamina.CanGrab && !GrabBlocked
+        else if (!IsGrabbing && HasHoverTarget && stamina.CanGrab && !GrabBlocked && !pickupLock
                  && (justPressed || (gripHeld && autoGrabWhileHeld)))
         {
             GrabHovered();

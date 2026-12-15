@@ -102,22 +102,6 @@ public static class ClimbingMapBuilder
         so.FindProperty("amount").intValue = amount;
         so.FindProperty("respawnDelay").floatValue = 5f; // on peut le reprendre vite pour retester
         so.ApplyModifiedPropertiesWithoutUndo();
-
-        // Nom de l'objet au-dessus, tourné vers le point de départ.
-        var label = new GameObject("Nom");
-        label.transform.SetParent(g.transform, false);
-        label.transform.localPosition = Vector3.up * 0.45f;
-        Vector3 look = label.transform.position - (PlayerStart + Vector3.up * 1.6f);
-        look.y = 0f;
-        label.transform.rotation = Quaternion.LookRotation(look);
-        var tm = label.AddComponent<TextMesh>();
-        tm.text = item.DisplayName;
-        tm.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        tm.GetComponent<MeshRenderer>().sharedMaterial = tm.font.material;
-        tm.fontSize = 64;
-        tm.characterSize = 0.012f;
-        tm.anchor = TextAnchor.MiddleCenter;
-        tm.color = new Color(1f, 0.9f, 0.6f);
     }
 
     // ------------------------------------------------------------------
