@@ -10,7 +10,7 @@ using UnityEngine;
 /// <item>Blocks: Bloc_1m, Mur_2x3, Sol_4x4, Pilier, Rebord_2m, Escalier.</item>
 /// <item>Climbing: Mur_Escalade_2x3 (wall with holds).</item>
 /// <item>Lights: Lampe_Murale, Lampe_Plafond, Lanterne_Sol.</item>
-/// <item>Gameplay: Checkpoint.</item>
+/// <item>Gameplay: Checkpoint, Zone_Sombre (volume where the ambience turns dark, see <see cref="DarkZone"/>).</item>
 /// </list>
 /// <para>Every prefab has its PIVOT ON THE GROUND (bottom centre), so it can be dropped on a floor without sinking into it
 /// (exception: Lampe_Plafond, whose pivot is its ceiling attachment point). Walls face -Z (the player stands in front, on the -Z side).
@@ -103,11 +103,29 @@ public static class MapKitBuilder
             Object.DestroyImmediate(p.GetComponent<Collider>());
         });
 
+        BuildDarkZone();
+
         AssetDatabase.SaveAssets();
         Debug.Log("[MapKit] Kit de construction créé dans " + Folder);
     }
 
     // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Creates Zone_Sombre: a 10 x 6 x 10 m trigger volume (pivot on the ground) that darkens the ambience while the
+    /// player's head is inside. Scale it to cover the dark part of a level or chunk.
+    /// </summary>
+    public static void BuildDarkZone()
+    {
+        Save("Zone_Sombre", r =>
+        {
+            var box = r.gameObject.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = new Vector3(0f, 3f, 0f);
+            box.size = new Vector3(10f, 6f, 10f);
+            r.gameObject.AddComponent<DarkZone>();
+        });
+    }
 
     // Builds a temporary root with the callback, saves it as Folder/<name>.prefab, and always destroys the temporary object.
     private static void Save(string name, System.Action<Transform> build)

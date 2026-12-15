@@ -282,33 +282,14 @@ public static class TestArenaBuilder
         go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
     }
 
-    // Adds a shadowless point light (warm by default) to light a zone.
     /// <summary>
-    /// Bright, readable lighting for the training arena (unlike the dark campaign ambience):
-    /// light ambient, thin fog, a stronger neutral directional light and a light-grey background.
+    /// Bright, readable lighting for the training arena: the game's default <see cref="AmbienceSettings.Bright"/> preset
+    /// (light ambient, thin fog, neutral directional light, light-grey background).
     /// </summary>
-    public static void ApplyBrightAmbience()
-    {
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.32f, 0.32f, 0.36f);
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.012f;
-        RenderSettings.fogColor = new Color(0.35f, 0.36f, 0.4f);
-        RenderSettings.reflectionIntensity = 0.6f;
-        foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
-        {
-            if (l.type != LightType.Directional) continue;
-            l.color = new Color(1f, 0.96f, 0.9f);
-            l.intensity = 0.9f;
-        }
-        foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
-        {
-            c.clearFlags = CameraClearFlags.SolidColor;
-            c.backgroundColor = RenderSettings.fogColor;
-        }
-    }
+    public static void ApplyBrightAmbience() =>
+        AmbienceSettings.Bright.Apply(AmbienceSettings.FindSuns(), Object.FindObjectsByType<Camera>(FindObjectsSortMode.None));
 
+    // Adds a shadowless point light (warm by default) to light a zone.
     private static void ZoneLight(Vector3 pos, Transform parent, float range, float intensity = 3f, Color? color = null)
     {
         var go = new GameObject("Lampe_Zone");

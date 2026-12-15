@@ -117,8 +117,8 @@ Each hand holds **one item or nothing**.
 - **Head lamp** (`HeadLamp`): warm spot (ForcePixel, hard shadows) + short-range aura under `CenterEyeAnchor`, added to every scene with a player; an existing scene lamp is kept. URP additional-lights-per-object limit raised to 8.
 - **Textures** (`MapTextureGenerator`): procedural seamless 512² rock (walls/tunnels) and stone slabs (floors) + normal maps. Floors use `M_Map_Sol`; ledges (`M_Map_Rebord`) are intentionally untextured to stand out.
 - **World UVs** (`WorldUV`): at runtime, built-in cubes with a textured `M_Map_*` material get a mesh whose UVs are in metres (cached per scale), so textures keep a constant size. The Scene view still shows stretched textures in edit mode; this is expected.
-- Dark ambience (`DarkAmbiance`): fog, flat dim ambient, weak moon, headlamp.
-- Training arena (`TestArenaBuilder.ApplyBrightAmbience`): brighter ambient (0.32), light fog (0.012), directional light 0.9, zone lamps intensity 3.
+- **Ambience presets** (`AmbienceSettings`): `Bright` is the default look of every game scene (ambient 0.32, light fog 0.012, directional light 0.9, light-grey background); `Dark` (near-black fog, dim ambient, weak cold moon) is reserved for specific areas.
+- **Dark areas** (`DarkZone`, MapKit prefab `Zone_Sombre`): box trigger volume; while the main camera is inside one, the ambience fades (1.5 s) to `Dark`, and fades back to the scene ambience on exit. Works in scenes and inside campaign chunk prefabs. The headlamp stays on everywhere.
 
 ---
 
@@ -126,10 +126,10 @@ Each hand holds **one item or nothing**.
 
 | Menu | Tool | Output |
 |---|---|---|
-| Escalade > Créer le kit de construction | `MapKitBuilder` | `Assets/Asset/Prefab/MapKit/`: Bloc_1m, Mur_2x3, Sol_4x4, Pilier, Rebord_2m, Escalier, Mur_Escalade_2x3, Lampe_Murale, Lampe_Plafond, Lanterne_Sol, Checkpoint. **Pivots on the ground**, walls face −Z, lights have no shadows |
+| Escalade > Créer le kit de construction | `MapKitBuilder` | `Assets/Asset/Prefab/MapKit/`: Bloc_1m, Mur_2x3, Sol_4x4, Pilier, Rebord_2m, Escalier, Mur_Escalade_2x3, Lampe_Murale, Lampe_Plafond, Lanterne_Sol, Checkpoint, Zone_Sombre. **Pivots on the ground**, walls face −Z, lights have no shadows |
 | Escalade > Générer les textures murs et sol | `MapTextureGenerator` | `Tex_Roche`, `Tex_Dalles` (+ `_Normal`), applied to `M_Map_Mur`, `M_Map_Tunnel`, `M_Map_Sol` |
 | Escalade > Créer les formes de prises | `HoldShapesBuilder` | 6 hold meshes + `M_Hold` in `Assets/Asset/Climbing/Holds/`, wired into `ClimbHold_Rock.prefab` |
-| Escalade > Appliquer l'ambiance sombre | `DarkAmbiance` | Ambience settings + headlamp in the open scene |
+| Escalade > Appliquer l'ambiance claire / sombre | `DarkAmbiance` | Applies the `Bright` / `Dark` preset + headlamp to the open scene |
 | Escalade > Construire la map de test (tour) | `ClimbingMapBuilder` | `ClimbingTower` map (sections A–F, seed 42) |
 | Escalade > Construire l'aire d'essais | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
 | Campagne > Créer les bouts intérieurs | `InteriorChunksBuilder` | 4 interior chunks in `Assets/Asset/Prefab/Chunks/` + library refresh |
