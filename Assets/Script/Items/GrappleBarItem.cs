@@ -1,36 +1,40 @@
 using UnityEngine;
 
 /// <summary>
-/// BARRE DE MÉTAL : 1re utilisation = on la LANCE (elle se plante et devient une prise),
-/// 2e utilisation = on la RAPPELLE (elle revient vers le joueur). Une seule barre à la fois.
-///
-/// Attention : si on est accroché à la barre quand on la rappelle, on la lâche !
+/// Metal grapple bar. First use THROWS it (it sticks into a surface and becomes a climbable hold, see
+/// <see cref="ThrownBar"/>); second use RECALLS it (it flies back to the player). Only one bar exists at a time.
 /// </summary>
+/// <remarks>
+/// Gotcha: recalling the bar while hanging on it makes the player let go (the hold is disabled).
+/// In VR, a faint aim line shows where the bar will be thrown while the item is held in a free hand.
+/// </remarks>
 public class GrappleBarItem : Item
 {
-    [Header("Barre")]
+    [Header("Bar")]
     [SerializeField] private float throwSpeed = 25f;
-    [Tooltip("Longueur de la barre (m).")]
+    [Tooltip("Bar length (m).")]
     [SerializeField] private float barLength = 1f;
     [SerializeField] private Color barColor = new Color(0.55f, 0.6f, 0.65f);
 
-    [Tooltip("Optionnel : ton propre modèle (Rigidbody + collider + ThrownBar + ClimbHold).\n" +
-             "Vide = une barre simple est fabriquée automatiquement.")]
+    [Tooltip("Optional: your own prefab (Rigidbody + collider + ThrownBar + ClimbHold).\n" +
+             "Empty = a simple bar is built automatically.")]
     [SerializeField] private ThrownBar barPrefab;
 
-    [Tooltip("Optionnel : le modèle 3D de la barre (Assets/blender/Metal_Bar.fbx).\n" +
-             "Il est couché et mis à la longueur de la barre automatiquement. Vide = cylindre gris.")]
+    [Tooltip("Optional: the bar's 3D model (Assets/blender/Metal_Bar.fbx).\n" +
+             "It is automatically laid along the flight axis and scaled to the bar length. Empty = grey cylinder.")]
     [SerializeField] private GameObject barModel;
 
-    private ThrownBar bar; // la barre lancée (null = dans l'inventaire)
+    private ThrownBar bar; // the thrown bar (null = in the inventory)
 
+    /// <inheritdoc />
     public override GameObject PreviewModel => barModel;
 
-    /// <summary>Où la barre revient : un peu sous la tête du joueur.</summary>
+    /// <summary>Where the recalled bar flies back to: slightly below the player's head.</summary>
     public Vector3 ReturnPoint => Owner != null && Owner.Head != null
         ? Owner.Head.position - Vector3.up * 0.3f
         : transform.position;
 
+    /// <inheritdoc />
     protected override bool OnUse(ItemUseContext ctx)
     {
         if (bar != null) { bar.Recall(); return true; }
@@ -39,7 +43,7 @@ public class GrappleBarItem : Item
         bar.name = "Barre (lancée)";
         Collider body = ctx.Locomotion != null ? ctx.Locomotion.GetComponent<CharacterController>() : null;
 
-        // Mur tout proche : on plante la barre directement (sinon elle apparaîtrait DANS le mur).
+        // Wall very close: stick the bar immediately (otherwise it would spawn INSIDE the wall).
         float spawnDistance = 0.6f;
         if (RaycastSolid(ctx, ctx.Origin, ctx.Direction, spawnDistance + barLength, out RaycastHit hit))
         {
@@ -53,12 +57,14 @@ public class GrappleBarItem : Item
         return true;
     }
 
-    /// <summary>Appelé par la barre quand elle est revenue.</summary>
+    /// <summary>Called by the bar once it has returned to the player; frees the slot for a new throw.</summary>
+    /// <param name="returned">The bar that came back (ignored if it is not the current one).</param>
     public void OnBarReturned(ThrownBar returned)
     {
         if (returned == bar) bar = null;
     }
 
+    /// <summary>Bar state: ready / stuck (E = recall) / flying / returning (French UI strings).</summary>
     public override string Status => bar == null ? "prête"
         : bar.CurrentState == ThrownBar.State.Stuck ? "plantée (E = rappel)"
         : bar.CurrentState == ThrownBar.State.Flying ? "en vol" : "revient";
@@ -70,10 +76,10 @@ public class GrappleBarItem : Item
     }
 
     // ------------------------------------------------------------------
-    //  Trait de visée (VR) : montre où la barre va partir
+    //  Aim line (VR): shows where the bar will be thrown
     // ------------------------------------------------------------------
 
-    [Header("Visée (VR)")]
+    [Header("Aim (VR)")]
     [SerializeField] private bool showAimLine = true;
     [SerializeField] private float aimLineLength = 4f;
     [SerializeField] private Color aimLineColor = new Color(1f, 1f, 1f, 0.35f);
@@ -82,6 +88,7 @@ public class GrappleBarItem : Item
 
     private void LateUpdate()
     {
+        // Only in VR, while the bar is in a hand that is not gripping a hold and has not been thrown yet.
         ClimbHand hand = Owner != null ? Owner.HandHolding(this) : null;
         bool show = showAimLine && hand != null && !Owner.IsDesktop && !hand.IsGrabbing && bar == null;
         if (!show) { if (aimLine != null) aimLine.enabled = false; return; }
@@ -92,11 +99,12 @@ public class GrappleBarItem : Item
         Vector3 dir = Owner.AimDirection(hand);
         float length = aimLineLength;
         if (RaycastSolid(new ItemUseContext { Locomotion = Owner.Locomotion }, from, dir, aimLineLength, out RaycastHit hit))
-            length = hit.distance; // s'arrête sur le mur visé
+            length = hit.distance; // stop at the targeted wall
         aimLine.SetPosition(0, from);
         aimLine.SetPosition(1, from + dir * length);
     }
 
+    /// <summary>Creates a thin, semi-transparent, unlit world-space line (URP Unlit, Sprites/Default fallback).</summary>
     private LineRenderer CreateAimLine()
     {
         var go = new GameObject("Barre_Visee");
@@ -108,6 +116,7 @@ public class GrappleBarItem : Item
         lr.receiveShadows = false;
         var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
         var mat = new Material(shader);
+        // Switch the URP material to transparent alpha blending at runtime.
         mat.SetFloat("_Surface", 1f); // transparent (URP)
         mat.SetFloat("_Blend", 0f);
         mat.SetOverrideTag("RenderType", "Transparent");
@@ -123,7 +132,10 @@ public class GrappleBarItem : Item
         return lr;
     }
 
-    /// <summary>Fabrique une barre avec un cylindre.</summary>
+    /// <summary>
+    /// Builds a default bar at runtime: visual (Blender model or cylinder), thin solid collider,
+    /// wider trigger grab zone, kinematic-ready Rigidbody, <see cref="ClimbHold"/> and <see cref="ThrownBar"/>.
+    /// </summary>
     private ThrownBar BuildBar()
     {
         var root = new GameObject("Barre");
@@ -132,20 +144,20 @@ public class GrappleBarItem : Item
         else
         {
             GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            DestroyImmediate(visual.GetComponent<Collider>()); // tout de suite : sinon il existe encore pendant 1 frame
+            DestroyImmediate(visual.GetComponent<Collider>()); // immediately: otherwise it still exists for one frame
             visual.transform.SetParent(root.transform, false);
-            visual.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);  // le cylindre est vertical : on le couche sur Z
+            visual.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);  // the cylinder is vertical: lay it along Z
             visual.transform.localScale = new Vector3(0.05f, barLength / 2f, 0.05f);
             visual.GetComponent<Renderer>().material.color = barColor;
         }
 
-        // Collider solide (fin) : c'est lui qui touche les murs. Le corps du joueur l'ignore.
+        // Thin solid collider: this is what hits walls. The player's body ignores it (see ThrownBar.Launch).
         var solid = root.AddComponent<CapsuleCollider>();
-        solid.direction = 2; // axe Z
+        solid.direction = 2; // Z axis
         solid.height = barLength;
         solid.radius = 0.03f;
 
-        // Zone attrapable plus large (trigger) le long de la barre.
+        // Wider trigger along the bar: the zone the hands can grab.
         var grabZone = new GameObject("GrabZone");
         grabZone.transform.SetParent(root.transform, false);
         var trigger = grabZone.AddComponent<CapsuleCollider>();
@@ -163,8 +175,8 @@ public class GrappleBarItem : Item
     }
 
     /// <summary>
-    /// Pose le modèle Blender : son axe le plus long est couché sur Z (le sens du vol),
-    /// il est centré et mis à la longueur "barLength".
+    /// Places the Blender model: its longest axis is laid along Z (the flight direction),
+    /// it is centered on the root and scaled to <c>barLength</c>.
     /// </summary>
     private void AddModel(Transform root)
     {

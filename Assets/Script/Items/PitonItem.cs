@@ -1,39 +1,42 @@
 using UnityEngine;
 
 /// <summary>
-/// PITON : se plante dans la surface visée (mur, plafond, sol...) et devient une prise (ClimbHold).
-/// Chaque piton planté consomme une charge.
+/// Piton: gets driven into the aimed surface (wall, ceiling, floor...) and becomes a climbable hold
+/// (<see cref="ClimbHold"/>). Each piton placed consumes one charge; nothing happens (and no charge is used)
+/// if no solid surface lies within <c>range</c>.
 /// </summary>
 public class PitonItem : Item
 {
     [Header("Piton")]
-    [Tooltip("Distance maximum pour planter le piton (mètres).")]
+    [Tooltip("Maximum distance to place the piton (meters).")]
     [SerializeField] private float range = 1.6f;
 
-    [Tooltip("Optionnel : ton propre modèle de piton (il doit avoir un ClimbHold + un collider trigger).\n" +
-             "Vide = un piton simple est fabriqué automatiquement.")]
+    [Tooltip("Optional: your own piton prefab (it must have a ClimbHold + a trigger collider).\n" +
+             "Empty = a simple piton is built automatically.")]
     [SerializeField] private GameObject pitonPrefab;
 
-    [Tooltip("Optionnel : le modèle 3D du piton (Assets/blender/Pyton.fbx).\n" +
-             "Convention : pointe en bas (-Y), anneau en haut. Vide = tige + boule grises.")]
+    [Tooltip("Optional: the piton's 3D model (Assets/blender/Pyton.fbx).\n" +
+             "Convention: tip down (-Y), ring on top. Empty = grey shaft + ball.")]
     [SerializeField] private GameObject pitonModel;
-    [Tooltip("Hauteur du piton planté (m) : le modèle est mis à cette taille.")]
+    [Tooltip("Height of the placed piton (m): the model is scaled to this size.")]
     [SerializeField] private float pitonHeight = 0.18f;
-    [Tooltip("Partie de la pointe enfoncée dans le mur (m).")]
+    [Tooltip("Length of the tip embedded in the wall (m).")]
     [SerializeField] private float embedDepth = 0.03f;
 
     [SerializeField] private Color pitonColor = new Color(0.75f, 0.75f, 0.8f);
 
+    /// <inheritdoc />
     public override GameObject PreviewModel => pitonModel;
 
+    /// <inheritdoc />
     protected override bool OnUse(ItemUseContext ctx)
     {
         if (!RaycastSolid(ctx, ctx.Origin, ctx.Direction, range, out RaycastHit hit)) return false;
 
-        // Le piton "sort" de la surface : son axe vertical (up) suit la normale de la surface.
-        // Sur un mur, son avant (+Z, côté anneau) pointe vers le bas : l'anneau pend.
+        // The piton "sticks out" of the surface: its up axis follows the surface normal.
+        // On a wall, its forward (+Z, ring side) points downward so the ring hangs.
         Vector3 hang = Vector3.ProjectOnPlane(Vector3.down, hit.normal);
-        if (hang.sqrMagnitude < 0.01f) hang = Vector3.ProjectOnPlane(ctx.Direction, hit.normal); // sol / plafond
+        if (hang.sqrMagnitude < 0.01f) hang = Vector3.ProjectOnPlane(ctx.Direction, hit.normal); // floor / ceiling
         Quaternion rot = hang.sqrMagnitude > 0.0001f
             ? Quaternion.LookRotation(hang, hit.normal)
             : Quaternion.FromToRotation(Vector3.up, hit.normal);
@@ -42,7 +45,10 @@ public class PitonItem : Item
         return true;
     }
 
-    /// <summary>Fabrique un piton avec des formes simples : une tige + un anneau.</summary>
+    /// <summary>
+    /// Builds a piton at runtime: the Blender model if assigned (scaled, tip slightly embedded, grab trigger around it),
+    /// otherwise simple primitives (a shaft + a ring). Always adds a trigger and a <see cref="ClimbHold"/>.
+    /// </summary>
     private GameObject BuildPiton(Vector3 position, Quaternion rotation)
     {
         var root = new GameObject("Piton");
@@ -54,9 +60,9 @@ public class PitonItem : Item
             Bounds b = ModelUtil.LocalBounds(m);
             float scale = b.size.y > 0.0001f ? pitonHeight / b.size.y : 1f;
             m.transform.localScale = Vector3.one * scale;
-            m.transform.localPosition = new Vector3(0f, -b.min.y * scale - embedDepth, 0f); // la pointe entre un peu dans le mur
+            m.transform.localPosition = new Vector3(0f, -b.min.y * scale - embedDepth, 0f); // the tip sinks slightly into the wall
 
-            // Zone attrapable autour de la partie qui dépasse (l'anneau).
+            // Grabbable zone around the protruding part (the ring).
             var grab = root.AddComponent<SphereCollider>();
             grab.isTrigger = true;
             grab.center = m.transform.localPosition + b.center * scale;
@@ -69,7 +75,7 @@ public class PitonItem : Item
         AddPart(root.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.06f, 0f), new Vector3(0.025f, 0.06f, 0.025f));
         AddPart(root.transform, PrimitiveType.Sphere, new Vector3(0f, 0.13f, 0f), new Vector3(0.07f, 0.03f, 0.07f));
 
-        // La zone attrapable : une sphère trigger au bout du piton (le corps passe à travers).
+        // Grabbable zone: a trigger sphere at the end of the piton (the player's body passes through it).
         var trigger = root.AddComponent<SphereCollider>();
         trigger.isTrigger = true;
         trigger.center = new Vector3(0f, 0.12f, 0f);
@@ -79,10 +85,11 @@ public class PitonItem : Item
         return root;
     }
 
+    /// <summary>Adds a collider-less colored primitive as a visual part of the piton.</summary>
     private void AddPart(Transform parent, PrimitiveType type, Vector3 localPos, Vector3 localScale)
     {
         GameObject part = GameObject.CreatePrimitive(type);
-        DestroyImmediate(part.GetComponent<Collider>()); // tout de suite : sinon il existe encore pendant 1 frame
+        DestroyImmediate(part.GetComponent<Collider>()); // immediately: otherwise it still exists for one frame
         part.transform.SetParent(parent, false);
         part.transform.localPosition = localPos;
         part.transform.localScale = localScale;

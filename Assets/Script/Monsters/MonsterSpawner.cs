@@ -2,17 +2,20 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// FAIT APPARAÎTRE DES MONSTRES autour de ce point, et les remplace quand ils meurent.
-/// Pratique pour remplir une carte : pose un spawner, glisse le prefab du monstre, règle le nombre.
+/// Spawns monsters around this point and replaces them when they die.
 /// </summary>
+/// <remarks>
+/// Handy for populating a map: place a spawner, drag in the monster prefab, and set the count.
+/// Spawn positions are random inside a sphere of <c>radius</c>; no wall check is performed.
+/// </remarks>
 public class MonsterSpawner : MonoBehaviour
 {
     [SerializeField] private Monster monsterPrefab;
-    [Tooltip("Nombre de monstres vivants en même temps.")]
+    [Tooltip("Number of monsters alive at the same time.")]
     [SerializeField] private int count = 1;
-    [Tooltip("Rayon autour du spawner où ils apparaissent.")]
+    [Tooltip("Radius around the spawner in which they appear.")]
     [SerializeField] private float radius = 2f;
-    [Tooltip("Délai avant qu'un monstre mort soit remplacé (secondes). Négatif = jamais.")]
+    [Tooltip("Delay before a dead monster is replaced (seconds). Negative = never.")]
     [SerializeField] private float respawnDelay = 10f;
 
     private readonly List<Monster> alive = new List<Monster>();
@@ -25,7 +28,8 @@ public class MonsterSpawner : MonoBehaviour
 
     private void Update()
     {
-        alive.RemoveAll(m => m == null); // les morts ont été détruits
+        alive.RemoveAll(m => m == null); // dead monsters have been destroyed
+        // While the quota is full, keep pushing the timer back so the delay counts from the moment one dies.
         if (alive.Count >= count || respawnDelay < 0f) { nextSpawnTime = Time.time + respawnDelay; return; }
         if (Time.time >= nextSpawnTime) { Spawn(); nextSpawnTime = Time.time + respawnDelay; }
     }

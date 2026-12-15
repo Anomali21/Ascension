@@ -6,11 +6,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Tests RAPIDES (EditMode) de la configuration : scènes, Build Settings, menu, objets de départ.
-/// Les scènes sont ouvertes en plus de la tienne puis refermées (rien n'est modifié).
+/// Fast EditMode tests for the project configuration: scenes, Build Settings, main menu and starting items.
 /// </summary>
+/// <remarks>
+/// Scenes are opened additively next to the one currently open, then closed again; nothing is modified or saved.
+/// </remarks>
 public class ProjectSetupTests
 {
+    /// <summary>Verifies every game scene exists and is enabled in the Build Settings, with the main menu as the first (startup) scene.</summary>
     [Test]
     public void GameScenes_ExistAndAreInBuildSettings_MainMenuFirst()
     {
@@ -24,6 +27,7 @@ public class ProjectSetupTests
         }
     }
 
+    /// <summary>Verifies the main menu has entries and every "load scene" entry points to an existing scene asset.</summary>
     [Test]
     public void MainMenu_EveryEntryPointsToAnExistingScene()
     {
@@ -44,6 +48,8 @@ public class ProjectSetupTests
         });
     }
 
+    /// <summary>Verifies the scene's player inventory has starting items and that the hammer is the first one.</summary>
+    /// <param name="path">Asset path of the scene to check.</param>
     [TestCase("Assets/Scenes/ClimbingTower.unity")]
     [TestCase(GameSession.CampaignScene)]
     public void Scene_StartsWithHammerFirst(string path)
@@ -59,6 +65,7 @@ public class ProjectSetupTests
         });
     }
 
+    /// <summary>Verifies the ClimbingTower scene has an "Objets_A_Tester" group with pickups on both sides (x &lt; 0 and x &gt; 0) of the start.</summary>
     [Test]
     public void ClimbingTower_HasTestItemsLeftAndRight()
     {
@@ -72,7 +79,12 @@ public class ProjectSetupTests
         });
     }
 
-    /// <summary>Ouvre une scène EN PLUS de la tienne, lance le test, puis la referme.</summary>
+    /// <summary>
+    /// Opens a scene additively (alongside the current one), runs the test on it, then closes it again.
+    /// If the scene is already loaded, it is used as-is and left open.
+    /// </summary>
+    /// <param name="path">Asset path of the scene.</param>
+    /// <param name="test">Assertions to run against the scene.</param>
     private static void WithScene(string path, System.Action<Scene> test)
     {
         var already = SceneManager.GetSceneByPath(path);

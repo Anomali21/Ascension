@@ -1,34 +1,42 @@
 using UnityEngine;
 
 /// <summary>
-/// MENU DE RÉAPPARITION (à mettre sur le rig, à côté de PlayerHealth).
-///
-/// À la mort, une fois l'écran noir, un menu apparaît DEVANT LES YEUX (donc visible en PC et en VR) :
-///   - Réapparaître au checkpoint
-///   - Recommencer au début (recharge la scène : monstres, objets, pitons remis à zéro)
-///   - Menu principal
-///   - Quitter
-///
-/// Contrôles :
-///   voir MenuInput (PC : molette / Z-S + Entrée ou clic ; VR : stick + gâchette)
-///
-/// Le texte est un TextMesh affiché par-dessus le fondu au noir de PlayerDamageEffects.
+/// Respawn menu. Put on the rig, next to <see cref="PlayerHealth"/>.
 /// </summary>
+/// <remarks>
+/// <para>
+/// On death, once the screen is black, a menu appears IN FRONT OF THE EYES (so it is visible both on PC and in VR):
+/// </para>
+/// <list type="number">
+/// <item>Respawn at the checkpoint</item>
+/// <item>Restart from the beginning (reloads the scene: monsters, items, pitons reset)</item>
+/// <item>Main menu</item>
+/// <item>Quit</item>
+/// </list>
+/// <para>
+/// Controls: see <c>MenuInput</c> (PC: mouse wheel / Z-S (W-S) + Enter or click; VR: stick + trigger).
+/// </para>
+/// <para>
+/// The text is a <see cref="TextMesh"/> rendered on top of <see cref="PlayerDamageEffects"/>' fade to black.
+/// Setting this component makes <see cref="PlayerHealth"/> wait for the player's choice before respawning.
+/// </para>
+/// </remarks>
 [RequireComponent(typeof(PlayerHealth))]
 public class RespawnMenu : MonoBehaviour
 {
-    [Tooltip("Délai entre la mort et l'apparition du menu (le temps que l'écran devienne noir).")]
+    [Tooltip("Delay between death and the menu appearing (time for the screen to fade to black).")]
     [SerializeField] private float showDelay = 1.3f;
-    [Tooltip("Distance du menu devant les yeux (m). Doit être plus proche que les effets (0,3 m).")]
+    [Tooltip("Distance of the menu in front of the eyes (m). Must be closer than the effects (0.3 m).")]
     [SerializeField] private float distance = 0.25f;
     [SerializeField] private float textSize = 0.0022f;
     [SerializeField] private Color titleColor = new Color(0.75f, 0.05f, 0.05f);
     [SerializeField] private Color optionColor = new Color(0.6f, 0.6f, 0.6f);
     [SerializeField] private Color selectedColor = new Color(1f, 0.9f, 0.7f);
 
-    [Header("Textes")]
+    [Header("Texts")]
     [SerializeField] private string title = "TU ES MORT";
-    // Nom "menuOptions" (et pas "options") : l'ancienne liste à 3 entrées enregistrée dans les scènes est ignorée.
+    // Named "menuOptions" (not "options") so the old 3-entry list serialized in scenes is ignored.
+    // The order must match the switch in Choose().
     [SerializeField] private string[] menuOptions = { "Réapparaître au checkpoint", "Recommencer au début", "Menu principal", "Quitter" };
     private string[] options => menuOptions;
 
@@ -38,18 +46,20 @@ public class RespawnMenu : MonoBehaviour
     private TextMesh titleText;
     private TextMesh[] optionTexts;
     private int selected;
-    private float showAt = -1f;
+    private float showAt = -1f;   // unscaled time at which to show the menu; -1 = not scheduled
     private bool visible;
 
     private readonly MenuInput input = new MenuInput();
 
+    /// <summary>True while the menu is displayed.</summary>
     public bool IsVisible => visible;
+    /// <summary>Index of the currently highlighted option.</summary>
     public int Selected => selected;
 
     private void Awake()
     {
         health = GetComponent<PlayerHealth>();
-        health.WaitForRespawnRequest = true; // c'est le menu qui décide quand réapparaître
+        health.WaitForRespawnRequest = true; // the menu decides when to respawn
         var inv = GetComponent<PlayerInventory>();
         head = inv != null && inv.Head != null ? inv.Head : (Camera.main != null ? Camera.main.transform : transform);
         BuildMenu();
@@ -59,6 +69,7 @@ public class RespawnMenu : MonoBehaviour
     private void OnEnable()  { health.Died += OnDied; }
     private void OnDisable() { health.Died -= OnDied; }
 
+    /// <summary>Schedules the menu to appear after <c>showDelay</c>, with the first option selected.</summary>
     private void OnDied()
     {
         selected = 0;
@@ -69,6 +80,7 @@ public class RespawnMenu : MonoBehaviour
     {
         if (!visible)
         {
+            // Prime the input so a button already held at show time is not taken as a confirmation.
             if (showAt > 0f && Time.unscaledTime >= showAt) { showAt = -1f; SetVisible(true); input.Prime(); }
             return;
         }
@@ -80,16 +92,18 @@ public class RespawnMenu : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Choix
+    //  Choice
     // ------------------------------------------------------------------
 
+    /// <summary>Highlights an option, wrapping around at both ends.</summary>
     private void Select(int index)
     {
         selected = (index % options.Length + options.Length) % options.Length;
         Refresh();
     }
 
-    /// <summary>Valide l'option n° index (0 = checkpoint, 1 = début, 2 = menu principal, 3 = quitter).</summary>
+    /// <summary>Confirms an option and hides the menu.</summary>
+    /// <param name="index">0 = respawn at checkpoint, 1 = restart from the beginning, 2 = main menu, 3 (or any other) = quit.</param>
     public void Choose(int index)
     {
         SetVisible(false);
@@ -97,7 +111,7 @@ public class RespawnMenu : MonoBehaviour
         switch (index)
         {
             case 0: health.RequestRespawn(); break;
-            // Recharger la scène remet tout à zéro (en campagne : même graine = même map).
+            // Reloading the scene resets everything (in campaign mode: same seed = same map).
             case 1: GameSession.ReloadCurrentScene(); break;
             case 2: GameSession.LoadScene(GameSession.MainMenuScene); break;
             default: GameSession.Quit(); break;
@@ -105,9 +119,10 @@ public class RespawnMenu : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Affichage
+    //  Display
     // ------------------------------------------------------------------
 
+    /// <summary>Creates the title, option and help TextMeshes as children of the head.</summary>
     private void BuildMenu()
     {
         menuRoot = new GameObject("Menu_Reapparition").transform;
@@ -115,7 +130,7 @@ public class RespawnMenu : MonoBehaviour
         menuRoot.localPosition = new Vector3(0f, 0f, distance);
 
         Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        // Copie du matériau de la police, affichée APRÈS le fondu au noir (file d'attente 4010).
+        // Copy of the font material, rendered AFTER the fade to black (render queue 4010).
         var mat = new Material(font.material) { renderQueue = 4010 };
 
         titleText = CreateText("Titre", font, mat, new Vector3(0f, 0.045f, 0f), 1.6f);
@@ -131,6 +146,8 @@ public class RespawnMenu : MonoBehaviour
         Refresh();
     }
 
+    /// <summary>Creates a centered TextMesh under the menu root using the shared overlay material.</summary>
+    /// <param name="scale">Relative character size (1 = option text size).</param>
     private TextMesh CreateText(string name, Font font, Material mat, Vector3 localPos, float scale)
     {
         var go = new GameObject(name);
@@ -147,6 +164,7 @@ public class RespawnMenu : MonoBehaviour
         return tm;
     }
 
+    /// <summary>Updates option texts and colors to reflect the current selection.</summary>
     private void Refresh()
     {
         if (optionTexts == null) return;

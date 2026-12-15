@@ -25,7 +25,7 @@ using UnityEngine;
 /// right palm facing -X) by <see cref="GripFrameRotation"/>. The left hand is the mirror image (scale X = -1).
 /// <see cref="positionOffset"/> / <see cref="rotationOffset"/> allow fine tuning in the Inspector.
 /// </para>
-/// Added automatically by <see cref="ClimbHand"/> when missing.
+/// <para>Added automatically by <see cref="ClimbHand"/> when missing.</para>
 /// </remarks>
 [DisallowMultipleComponent]
 public class HandVisual : MonoBehaviour
@@ -123,6 +123,7 @@ public class HandVisual : MonoBehaviour
     //  Per-frame updates
     // ------------------------------------------------------------------
 
+    /// <summary>Applies scale (mirrored on X for the left hand) and the Inspector placement offsets.</summary>
     private void UpdatePlacement()
     {
         bool left = hand != null && hand.HandSide == ClimbHand.Side.Left;
@@ -131,6 +132,7 @@ public class HandVisual : MonoBehaviour
         root.localRotation = Quaternion.Euler(rotationOffset);
     }
 
+    /// <summary>Blends the finger curl toward relaxed, hover or fist pose depending on the hand state.</summary>
     private void UpdatePose(Item held)
     {
         Vector4 target = RelaxedPose;
@@ -158,6 +160,7 @@ public class HandVisual : MonoBehaviour
         thumbJoints[2].localRotation = Quaternion.Euler(t * 0.6f, 0f, 0f);
     }
 
+    /// <summary>Tints every hand renderer according to stamina (blinking when exhausted).</summary>
     private void UpdateTint()
     {
         Color c = skinColor;
@@ -179,6 +182,7 @@ public class HandVisual : MonoBehaviour
         }
     }
 
+    /// <summary>Rebuilds the in-fist item visual when the equipped item changes.</summary>
     private void UpdateHeldItem(Item held)
     {
         if (held != null && held.HasOwnHeldModel) held = null; // the item draws itself
@@ -196,6 +200,7 @@ public class HandVisual : MonoBehaviour
     //  Construction
     // ------------------------------------------------------------------
 
+    /// <summary>Creates the hand hierarchy (root, hand frame, palm, fingers, thumb, held-item slot) under the anchor.</summary>
     private void Build()
     {
         root = new GameObject("HandModel").transform;
@@ -263,6 +268,7 @@ public class HandVisual : MonoBehaviour
         renderers = root.GetComponentsInChildren<Renderer>();
     }
 
+    /// <summary>Creates an empty joint transform at <paramref name="localPos"/> under <paramref name="parent"/>.</summary>
     private static Transform Joint(Transform parent, string name, Vector3 localPos)
     {
         var t = new GameObject(name).transform;
@@ -271,6 +277,7 @@ public class HandVisual : MonoBehaviour
         return t;
     }
 
+    /// <summary>Creates a collider-less, non-shadow-casting box primitive used as a palm or phalanx.</summary>
     private static void Segment(Transform parent, string name, Vector3 center, Vector3 size, Material mat)
     {
         GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -316,6 +323,7 @@ public class HandVisual : MonoBehaviour
         return cube;
     }
 
+    // The model lives under the anchor, not under this component: clean it up explicitly.
     private void OnDestroy()
     {
         if (root != null) Destroy(root.gameObject);

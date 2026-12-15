@@ -1,40 +1,47 @@
 using UnityEngine;
 
 /// <summary>
-/// EFFETS QUAND LE JOUEUR EST TOUCHÉ (à mettre sur le rig, à côté de PlayerHealth).
-///
-///  - Des MAINS NOIRES rampent depuis les bords de la vision puis s'effacent.
-///  - Du SANG coule du haut de l'écran en transparence puis disparaît vite.
-///  - Un FLASH rouge sur les bords.
-///  - À la mort : tout devient noir jusqu'à la réapparition.
-///  - En VR : les manettes vibrent.
-///
-/// Ça marche en PC ET en VR : les effets sont des plaques transparentes collées devant la caméra
-/// (l'interface écran classique n'existe pas dans un casque).
-///
-/// Les textures sont fabriquées par code. Tu peux mettre les tiennes (faites dans Blender / un logiciel
-/// de dessin) dans "Hands Texture" et "Blood Textures" : image PNG avec transparence.
-/// Bonus : le canal VERT sert d'"ordre d'apparition" (0 = apparaît en premier, 1 = en dernier).
+/// Visual and haptic feedback when the player is hit or dies. Put on the rig, next to <see cref="PlayerHealth"/>.
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>DARK HANDS creep in from the edges of the view, then fade out.</item>
+/// <item>BLOOD runs down from the top of the screen (semi-transparent), then disappears quickly.</item>
+/// <item>A red FLASH (vignette) on the edges.</item>
+/// <item>On death: everything fades to black until respawn.</item>
+/// <item>In VR: the controllers vibrate.</item>
+/// </list>
+/// <para>
+/// Works on PC AND in VR: effects are transparent quads attached in front of the camera
+/// (classic screen-space UI does not exist in a headset). They use the <c>Climbing/DamageOverlay</c>
+/// shader and are driven by the <see cref="PlayerHealth.Hit"/>, <see cref="PlayerHealth.Died"/> and
+/// <see cref="PlayerHealth.Respawned"/> events. Timings use unscaled time.
+/// </para>
+/// <para>
+/// Textures are generated in code by <see cref="DamageTextures"/>. You can provide your own (made in Blender
+/// or a paint program) in "Hands Texture" and "Blood Textures": PNG images with transparency.
+/// Bonus: the GREEN channel is used as the "reveal order" (0 = appears first, 1 = appears last).
+/// </para>
+/// </remarks>
 [RequireComponent(typeof(PlayerHealth))]
 public class PlayerDamageEffects : MonoBehaviour
 {
-    [Header("Références")]
-    [Tooltip("La caméra du joueur (CenterEyeAnchor). Trouvée automatiquement si vide.")]
+    [Header("References")]
+    [Tooltip("The player's camera (CenterEyeAnchor). Found automatically if empty.")]
     [SerializeField] private Camera playerCamera;
-    [Tooltip("Le shader Climbing/DamageOverlay (doit être assigné pour fonctionner dans un build).")]
+    [Tooltip("The Climbing/DamageOverlay shader (must be assigned to work in a build).")]
     [SerializeField] private Shader overlayShader;
 
-    [Header("Textures (optionnel : vide = générées par code)")]
+    [Header("Textures (optional: empty = generated in code)")]
     [SerializeField] private Texture2D handsTexture;
     [SerializeField] private Texture2D[] bloodTextures;
 
-    [Header("Couleurs")]
+    [Header("Colors")]
     [SerializeField] private Color handsColor = new Color(0.02f, 0.01f, 0.02f, 1f);
     [SerializeField] private Color bloodColor = new Color(0.32f, 0f, 0.01f, 0.8f);
     [SerializeField] private Color flashColor = new Color(0.6f, 0f, 0f, 1f);
 
-    [Header("Durées (secondes)")]
+    [Header("Durations (seconds)")]
     [SerializeField] private float handsCreepTime = 0.15f;
     [SerializeField] private float handsHoldTime = 0.25f;
     [SerializeField] private float handsFadeTime = 0.5f;
@@ -44,19 +51,20 @@ public class PlayerDamageEffects : MonoBehaviour
     [SerializeField] private float deathFadeTime = 1.2f;
 
     [Header("Placement")]
-    [Tooltip("Distance des plaques devant l'œil (m). Elles s'affichent par-dessus tout de toute façon.")]
+    [Tooltip("Distance of the overlay quads in front of the eye (m). They render on top of everything anyway.")]
     [SerializeField] private float overlayDistance = 0.3f;
 
     [Header("VR")]
     [SerializeField, Range(0f, 1f)] private float hapticStrength = 0.8f;
     [SerializeField] private float hapticDuration = 0.25f;
 
-    // Une plaque = un quad + son matériau.
+    // One overlay = a quad + its own material instance, with its animated reveal/alpha state.
     private class Overlay
     {
         public Transform transform;
         public Material material;
         public float reveal, alpha;
+        // Pushes reveal/alpha to the material and hides the quad when fully transparent.
         public void Apply()
         {
             material.SetFloat("_Reveal", reveal);
@@ -69,7 +77,7 @@ public class PlayerDamageEffects : MonoBehaviour
     private Texture2D[] bloodVariants;
     private PlayerHealth health;
 
-    // Animation en cours
+    // Current animation state (unscaled time stamps; -999 = never triggered)
     private float hitTime = -999f, hitIntensity;
     private float bloodTime = -999f;
     private bool dead;
@@ -77,7 +85,7 @@ public class PlayerDamageEffects : MonoBehaviour
     private float respawnTime = -999f;
     private float hapticUntil;
 
-    /// <summary>Vrai tant qu'un effet est visible (pratique pour les tests).</summary>
+    /// <summary>True while any effect is visible (handy for tests).</summary>
     public bool IsPlaying => hands.alpha > 0.001f || blood.alpha > 0.001f || flash.alpha > 0.001f || fade.alpha > 0.001f;
 
     private void Awake()
@@ -97,7 +105,7 @@ public class PlayerDamageEffects : MonoBehaviour
             ? bloodTextures
             : new[] { DamageTextures.Blood(256, 256, 11), DamageTextures.Blood(256, 256, 23), DamageTextures.Blood(256, 256, 37) };
 
-        // Ordre d'affichage : sang (derrière) < flash < mains < noir (devant).
+        // Draw order: blood (back) < flash < hands < black (front).
         blood = CreateOverlay("Overlay_Sang", bloodVariants[0], bloodColor, 0);
         hands = CreateOverlay("Overlay_Mains", handsTex, handsColor, 2);
         flash = CreateOverlay("Overlay_Flash", DamageTextures.Vignette(128), flashColor, 1);
@@ -123,17 +131,18 @@ public class PlayerDamageEffects : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Déclencheurs (appelables aussi depuis d'autres scripts, ex : aire d'essais)
+    //  Triggers (can also be called from other scripts, e.g. a test area)
     // ------------------------------------------------------------------
 
-    /// <summary>Joue l'effet "touché". intensity entre 0 et 1.</summary>
+    /// <summary>Plays the "hit" effect (hands, blood, flash and vibration).</summary>
+    /// <param name="intensity">Effect strength between 0 and 1 (how far the hands creep in, flash and vibration strength).</param>
     public void PlayHit(float intensity)
     {
         hitIntensity = Mathf.Clamp01(intensity);
         hitTime = Time.unscaledTime;
         bloodTime = Time.unscaledTime;
 
-        // Une coulure de sang différente à chaque fois, parfois retournée gauche/droite.
+        // A different blood drip each time, randomly mirrored left/right.
         blood.material.mainTexture = bloodVariants[Random.Range(0, bloodVariants.Length)];
         bool flip = Random.value < 0.5f;
         blood.material.mainTextureScale = new Vector2(flip ? -1f : 1f, 1f);
@@ -142,6 +151,7 @@ public class PlayerDamageEffects : MonoBehaviour
         Vibrate(Mathf.Lerp(0.4f, 1f, hitIntensity));
     }
 
+    // The hit direction is currently not used by the effects.
     private void OnHit(float intensity, Vector3 from) => PlayHit(intensity);
 
     private void OnDied()
@@ -164,10 +174,10 @@ public class PlayerDamageEffects : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (hands == null) return; // plaques perdues (recompilation pendant le Play mode)
+        if (hands == null) return; // overlays lost (script recompilation during Play mode)
         float now = Time.unscaledTime;
 
-        // --- Mains noires : rampent depuis les bords, restent un peu, s'effacent.
+        // --- Dark hands: creep in from the edges, linger a little, fade out. Fully in while dead.
         float th = now - hitTime;
         float maxReveal = Mathf.Lerp(0.45f, 1f, hitIntensity);
         if (dead)
@@ -183,19 +193,19 @@ public class PlayerDamageEffects : MonoBehaviour
             if (th < 0f) hands.alpha = 0f;
         }
 
-        // --- Sang : coule vers le bas, puis disparaît vite.
+        // --- Blood: runs down, then disappears quickly (starts fading at 60 % of the flow time).
         float tb = now - bloodTime;
         blood.reveal = Mathf.Clamp01(tb / bloodFlowTime);
         float bloodFadeStart = bloodFlowTime * 0.6f;
         blood.alpha = dead ? 1f : 1f - Mathf.Clamp01((tb - bloodFadeStart) / bloodFadeTime);
         if (tb < 0f) blood.alpha = 0f;
 
-        // --- Flash rouge sur les bords.
+        // --- Red flash on the edges.
         flash.reveal = 1f;
         flash.alpha = Mathf.Lerp(0.35f, 0.75f, hitIntensity) * (1f - Mathf.Clamp01(th / flashTime));
         if (th < 0f) flash.alpha = 0f;
 
-        // --- Fondu au noir (mort) puis retour.
+        // --- Fade to black (death), then back after respawn.
         fade.reveal = 1f;
         if (dead) fade.alpha = Mathf.Clamp01((now - deathTime) / deathFadeTime);
         else fade.alpha = 1f - Mathf.Clamp01((now - respawnTime) / 0.8f);
@@ -206,14 +216,14 @@ public class PlayerDamageEffects : MonoBehaviour
         if (hapticUntil > 0f && now > hapticUntil) StopHaptics();
     }
 
-    /// <summary>Les plaques suivent la caméra et couvrent tout son champ de vision.</summary>
+    /// <summary>Sizes the overlay quads (children of the camera) so they cover its whole field of view.</summary>
     private void PlaceOverlays()
     {
         if (playerCamera == null) return;
-        float h = 2f * overlayDistance * Mathf.Tan(playerCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.1f; // marge
-        // En VR, camera.aspect = format de la fenêtre Game (les 2 yeux côte à côte, ~3.3) : beaucoup trop large,
-        // les mains (qui arrivent par les bords) sortaient du champ. On prend le format d'UN œil.
-        // Le champ de chaque œil est décalé vers l'extérieur : petite marge en plus sur la largeur.
+        float h = 2f * overlayDistance * Mathf.Tan(playerCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.1f; // margin
+        // In VR, camera.aspect = the Game window format (both eyes side by side, ~3.3): far too wide,
+        // the hands (coming in from the edges) ended up outside the view. Use the aspect of ONE eye instead.
+        // Each eye's field of view is shifted outward: add a small extra margin on the width.
         float aspect = playerCamera.aspect;
         bool vr = UnityEngine.XR.XRSettings.isDeviceActive && UnityEngine.XR.XRSettings.eyeTextureHeight > 0;
         if (vr) aspect = 1.15f * UnityEngine.XR.XRSettings.eyeTextureWidth / (float)UnityEngine.XR.XRSettings.eyeTextureHeight;
@@ -226,6 +236,8 @@ public class PlayerDamageEffects : MonoBehaviour
         }
     }
 
+    /// <summary>Creates a collider-less quad under the camera with its own overlay material.</summary>
+    /// <param name="order">Draw order offset added to render queue 4000 (higher = drawn on top).</param>
     private Overlay CreateOverlay(string name, Texture tex, Color color, int order)
     {
         GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -247,9 +259,10 @@ public class PlayerDamageEffects : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Vibrations (VR)
+    //  Haptics (VR)
     // ------------------------------------------------------------------
 
+    /// <summary>Vibrates both Touch controllers for <c>hapticDuration</c> (stopped in LateUpdate).</summary>
     private void Vibrate(float strength)
     {
         if (hapticStrength <= 0f) return;

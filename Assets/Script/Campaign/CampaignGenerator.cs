@@ -2,41 +2,52 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// GÉNÈRE LA CAMPAGNE au lancement de la scène, en enchaînant des bouts de map préconçus (MapChunk).
-///
-/// Ordre : Depart -> Normal x N (une pause "Repos" tous les X bouts) -> Arrivee.
-/// La difficulté monte de "difficultyStart" à "difficultyEnd" au fil des bouts : seuls les bouts
-/// dont la plage de difficulté contient la difficulté du moment peuvent sortir.
-///
-/// Même graine = même campagne (la graine vient du menu principal via GameSession).
-/// Clic droit sur le composant > "Aperçu" pour voir une campagne dans l'éditeur sans lancer le jeu.
+/// Generates the campaign when the scene loads by chaining hand-made map pieces (<see cref="MapChunk"/>).
 /// </summary>
-[DefaultExecutionOrder(-100)] // avant le joueur et les checkpoints
+/// <remarks>
+/// <para>
+/// Order: Depart -> Normal x N (with a "Repos" rest chunk every X chunks) -> Arrivee.
+/// Difficulty rises from <c>difficultyStart</c> to <c>difficultyEnd</c> along the chunks: only chunks whose
+/// difficulty range contains the current difficulty can be drawn (falls back to any Normal chunk if none fits).
+/// </para>
+/// <para>
+/// Each chunk's Entree is snapped onto the previous chunk's Sortie. Candidates whose bounds overlap already
+/// placed chunks (e.g. a turn looping back onto the map) are rejected and another one is tried.
+/// </para>
+/// <para>
+/// Same seed = same campaign (the seed comes from the main menu through <see cref="GameSession"/>).
+/// Right-click the component > "Aperçu" to preview a campaign in the editor without entering Play mode.
+/// </para>
+/// Runs early (execution order -100) so the level exists before the player and checkpoints initialise.
+/// </remarks>
+[DefaultExecutionOrder(-100)] // before the player and the checkpoints
 public class CampaignGenerator : MonoBehaviour
 {
     [SerializeField] private ChunkLibrary library;
 
-    [Header("Longueur et difficulté")]
-    [Tooltip("Nombre de bouts d'escalade (sans compter départ, pauses et arrivée).")]
+    [Header("Length and difficulty")]
+    [Tooltip("Number of climbing chunks (not counting the start, rest and finish chunks).")]
     [Min(1)] [SerializeField] private int normalChunkCount = 6;
-    [Tooltip("Une pause (bout Repos) tous les X bouts d'escalade. 0 = jamais.")]
+    [Tooltip("A rest stop (Repos chunk) every X climbing chunks. 0 = never.")]
     [Min(0)] [SerializeField] private int restEvery = 3;
     [Range(1, 5)] [SerializeField] private int difficultyStart = 1;
     [Range(1, 5)] [SerializeField] private int difficultyEnd = 5;
-    [Tooltip("Évite de tirer deux fois de suite le même bout.")]
+    [Tooltip("Avoids drawing the same chunk twice in a row.")]
     [SerializeField] private bool avoidRepeat = true;
 
-    [Header("Graine (hasard)")]
-    [Tooltip("Coché : la graine vient du menu principal (nouvelle campagne à chaque fois). Décoché : 'seed' ci-dessous.")]
+    [Header("Seed (randomness)")]
+    [Tooltip("Checked: the seed comes from the main menu (a new campaign every time). Unchecked: uses 'seed' below.")]
     [SerializeField] private bool useSessionSeed = true;
     [SerializeField] private int seed = 12345;
 
     private const string RootName = "Campagne_Generee";
-    private readonly List<Bounds> placedBounds = new List<Bounds>();
+    private readonly List<Bounds> placedBounds = new List<Bounds>(); // committed chunk bounds, in placement order
     private System.Random rng;
     private Transform root;
 
+    /// <summary>The seed used by the last call to <see cref="Generate"/>.</summary>
     public int UsedSeed { get; private set; }
+    /// <summary>Chunk instances placed so far, in order (index 0 = the Depart chunk).</summary>
     public List<MapChunk> Placed { get; } = new List<MapChunk>();
 
     private void Awake()
@@ -46,9 +57,14 @@ public class CampaignGenerator : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Génération
+    //  Generation
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Clears any previous campaign and builds a new one under a "Campagne_Generee" root object.
+    /// In edit mode the result is flagged DontSave (preview only, not saved with the scene).
+    /// </summary>
+    /// <param name="usedSeed">Random seed; the same seed always produces the same campaign.</param>
     public void Generate(int usedSeed)
     {
         Clear();
@@ -56,15 +72,16 @@ public class CampaignGenerator : MonoBehaviour
         UsedSeed = usedSeed;
         rng = new System.Random(usedSeed);
         root = new GameObject(RootName).transform;
-        if (!Application.isPlaying) root.gameObject.hideFlags = HideFlags.DontSave; // l'aperçu n'est pas enregistré
+        if (!Application.isPlaying) root.gameObject.hideFlags = HideFlags.DontSave; // the preview is not saved
 
-        // 1. Départ
+        // 1. Start
         MapChunk prev = Spawn(Pick(library.OfType(MapChunk.ChunkType.Depart)), null);
         if (prev == null) { Debug.LogError("[Campagne] Il faut au moins un bout de type Depart."); return; }
 
-        // 2. Bouts d'escalade (+ pauses)
+        // 2. Climbing chunks (+ rest stops)
         for (int i = 0; i < normalChunkCount; i++)
         {
+            // Difficulty ramps linearly from difficultyStart (first chunk) to difficultyEnd (last chunk).
             float t = normalChunkCount <= 1 ? 1f : i / (float)(normalChunkCount - 1);
             int difficulty = Mathf.RoundToInt(Mathf.Lerp(difficultyStart, difficultyEnd, t));
             var candidates = library.OfType(MapChunk.ChunkType.Normal).FindAll(c => c.FitsDifficulty(difficulty));
@@ -75,12 +92,13 @@ public class CampaignGenerator : MonoBehaviour
             }
             prev = SpawnBest(candidates, prev) ?? prev;
 
+            // No rest stop right before the finish.
             bool isLast = i == normalChunkCount - 1;
             if (restEvery > 0 && (i + 1) % restEvery == 0 && !isLast)
                 prev = SpawnBest(library.OfType(MapChunk.ChunkType.Repos), prev) ?? prev;
         }
 
-        // 3. Arrivée
+        // 3. Finish
         SpawnBest(library.OfType(MapChunk.ChunkType.Arrivee), prev);
 
         var names = new System.Text.StringBuilder();
@@ -88,7 +106,11 @@ public class CampaignGenerator : MonoBehaviour
         Debug.Log($"[Campagne] Graine {usedSeed} : {Placed.Count} bouts. {names}FIN");
     }
 
-    /// <summary>Essaie les candidats (tirés au hasard) jusqu'à en trouver un qui ne chevauche rien.</summary>
+    /// <summary>
+    /// Tries the candidates (drawn at random, weighted) until one does not overlap anything already placed.
+    /// If all overlap, a random candidate is placed anyway.
+    /// </summary>
+    /// <returns>The placed chunk, or null if nothing could be spawned.</returns>
     private MapChunk SpawnBest(List<MapChunk> candidates, MapChunk prev)
     {
         if (candidates.Count == 0) return null;
@@ -102,7 +124,7 @@ public class CampaignGenerator : MonoBehaviour
             MapChunk chunk = Spawn(prefab, prev);
             if (chunk == null) return null;
             if (!Overlaps(chunk)) { Commit(chunk); return chunk; }
-            // Chevauchement (ex : un virage qui revient sur la map) -> on essaie un autre bout.
+            // Overlap (e.g. a turn that loops back onto the map) -> try another chunk.
             Placed.Remove(chunk);
             DestroyChunk(chunk);
             pool.Remove(prefab);
@@ -113,15 +135,22 @@ public class CampaignGenerator : MonoBehaviour
         return forced;
     }
 
+    // Maps each placed instance to the prefab it was instantiated from (used by avoidRepeat).
     private readonly Dictionary<MapChunk, MapChunk> prefabOf = new Dictionary<MapChunk, MapChunk>();
 
+    /// <summary>
+    /// Instantiates <paramref name="prefab"/> under the root and snaps its Entree onto <paramref name="prev"/>'s Sortie
+    /// (or onto this generator's transform for the first chunk, which is committed immediately).
+    /// The chunk is added to <see cref="Placed"/> but, except for the first one, not committed to the overlap list.
+    /// </summary>
+    /// <returns>The new instance, or null if the prefab is null or an anchor is missing.</returns>
     private MapChunk Spawn(MapChunk prefab, MapChunk prev)
     {
         if (prefab == null) return null;
         if (prefab.Entree == null) { Debug.LogError($"[Campagne] {prefab.name} n'a pas d'Entree."); return null; }
         MapChunk chunk = Instantiate(prefab, root);
         chunk.name = $"{Placed.Count:00}_{prefab.name}";
-        if (Application.isPlaying) WorldUV.Apply(chunk.transform); // textures à la bonne taille
+        if (Application.isPlaying) WorldUV.Apply(chunk.transform); // textures at the correct world scale
         if (prev != null)
         {
             if (prev.Sortie == null) { Debug.LogError($"[Campagne] {prev.name} n'a pas de Sortie."); DestroyChunk(chunk); return null; }
@@ -132,17 +161,18 @@ public class CampaignGenerator : MonoBehaviour
             chunk.AlignEntreeTo(transform.position, transform.rotation);
             Commit(chunk);
         }
-        Physics.SyncTransforms(); // les bounds des colliders suivent la nouvelle position
+        Physics.SyncTransforms(); // so collider bounds follow the new position
         prefabOf[chunk] = prefab;
         Placed.Add(chunk);
         return chunk;
     }
 
+    // Records the chunk's bounds as occupied space for later overlap tests.
     private void Commit(MapChunk chunk)
     {
         if (chunk == null) return;
         Bounds b = chunk.ComputeBounds();
-        b.Expand(-0.2f); // petite marge : deux bouts qui se touchent ne "chevauchent" pas
+        b.Expand(-0.2f); // small margin: two chunks that merely touch do not "overlap"
         placedBounds.Add(b);
     }
 
@@ -150,13 +180,14 @@ public class CampaignGenerator : MonoBehaviour
     {
         Bounds b = chunk.ComputeBounds();
         b.Expand(-0.2f);
-        // On ignore le bout précédent (on est collé à lui, c'est normal).
+        // Skip the previous chunk (the last committed one): being attached to it is expected.
         for (int i = 0; i < placedBounds.Count - 1; i++)
             if (placedBounds[i].Intersects(b)) return true;
         return false;
     }
 
-    /// <summary>Tirage au sort pondéré par le "weight" de chaque bout.</summary>
+    /// <summary>Weighted random draw based on each chunk's <see cref="MapChunk.Weight"/>.</summary>
+    /// <returns>The drawn chunk, or null if the list is empty or the total weight is 0.</returns>
     private MapChunk Pick(List<MapChunk> list)
     {
         float total = 0f;
@@ -168,9 +199,10 @@ public class CampaignGenerator : MonoBehaviour
             r -= c.Weight;
             if (r <= 0f) return c;
         }
-        return list[list.Count - 1];
+        return list[list.Count - 1]; // floating-point safety net
     }
 
+    // Teleports the player to the first chunk's Entree (yaw only) and makes it the respawn point.
     private void PlacePlayer()
     {
         if (Placed.Count == 0) return;
@@ -178,6 +210,7 @@ public class CampaignGenerator : MonoBehaviour
         if (player == null) return;
         Transform start = Placed[0].Entree;
         var cc = player.GetComponent<CharacterController>();
+        // The CharacterController must be disabled, otherwise it overrides the teleport.
         bool ccOn = cc != null && cc.enabled;
         if (ccOn) cc.enabled = false;
         player.transform.SetPositionAndRotation(start.position, Quaternion.Euler(0f, start.eulerAngles.y, 0f));
@@ -186,7 +219,7 @@ public class CampaignGenerator : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Nettoyage + aperçu dans l'éditeur
+    //  Cleanup + editor preview
     // ------------------------------------------------------------------
 
     [ContextMenu("Aperçu (nouvelle graine)")]
@@ -195,6 +228,7 @@ public class CampaignGenerator : MonoBehaviour
     [ContextMenu("Aperçu (graine 'seed')")]
     private void PreviewSeed() => Generate(seed);
 
+    /// <summary>Destroys every generated campaign root (including editor previews) and resets the generator's state.</summary>
     [ContextMenu("Effacer l'aperçu")]
     public void Clear()
     {
@@ -209,7 +243,7 @@ public class CampaignGenerator : MonoBehaviour
     private static void DestroyChunk(Component c) => DestroyChunk(c.gameObject);
     private static void DestroyChunk(GameObject g)
     {
-        g.SetActive(false); // Destroy() n'agit qu'en fin de frame : on le cache tout de suite
+        g.SetActive(false); // Destroy() only takes effect at the end of the frame: hide it right away (also stops GameObject.Find from looping)
         if (Application.isPlaying) Destroy(g); else DestroyImmediate(g);
     }
 }

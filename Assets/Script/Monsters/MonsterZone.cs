@@ -1,16 +1,17 @@
 using UnityEngine;
 
 /// <summary>
-/// ZONE DE MONSTRES : une boîte (BoxCollider) qui délimite une section de la map.
-///
-///  - Un monstre qui se trouve dans une zone au démarrage lui appartient (ou on l'assigne à la main
-///    dans son champ "Zone").
-///  - Il ne chasse le joueur QUE si le joueur est dans la même zone.
-///  - Il ne sort jamais de sa zone : s'il est poussé dehors, il y revient.
-///
-/// Un monstre sans zone chasse partout (mais toujours avec sa portée de vue limitée).
-/// La boîte est un trigger : elle ne bloque rien et n'est pas attrapable.
+/// Monster zone: a box (<see cref="BoxCollider"/>) that delimits a section of the map.
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+///   <item>A monster located inside a zone at start-up belongs to it (or it can be assigned manually through the monster's "Zone" field).</item>
+///   <item>A monster chases the player ONLY while the player is inside the same zone.</item>
+///   <item>A monster never leaves its zone: if pushed out, it is brought back in.</item>
+/// </list>
+/// A monster without a zone chases anywhere (still limited by its view range).
+/// The box is a trigger: it blocks nothing and cannot be grabbed.
+/// </remarks>
 [RequireComponent(typeof(BoxCollider))]
 public class MonsterZone : MonoBehaviour
 {
@@ -24,9 +25,12 @@ public class MonsterZone : MonoBehaviour
         box.isTrigger = true;
     }
 
+    // Lazy accessor: also works before Awake (edit-mode gizmos, or calls from other objects' Awake/Start).
     private BoxCollider Box => box != null ? box : (box = GetComponent<BoxCollider>());
 
-    /// <summary>Le point est-il dans la zone ?</summary>
+    /// <summary>Tests whether a point lies inside the zone (oriented box, honours the transform's rotation and scale).</summary>
+    /// <param name="worldPoint">Point in world space.</param>
+    /// <returns>True if the point is inside the box (boundary included).</returns>
     public bool Contains(Vector3 worldPoint)
     {
         Vector3 local = transform.InverseTransformPoint(worldPoint) - Box.center;
@@ -34,7 +38,9 @@ public class MonsterZone : MonoBehaviour
         return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
     }
 
-    /// <summary>Le point de la zone le plus proche (le point lui-même s'il est dedans).</summary>
+    /// <summary>Returns the closest point of the zone to <paramref name="worldPoint"/>.</summary>
+    /// <param name="worldPoint">Point in world space.</param>
+    /// <returns>The clamped point in world space (the point itself if it is already inside).</returns>
     public Vector3 Clamp(Vector3 worldPoint)
     {
         Vector3 local = transform.InverseTransformPoint(worldPoint) - Box.center;
@@ -43,7 +49,9 @@ public class MonsterZone : MonoBehaviour
         return transform.TransformPoint(local + Box.center);
     }
 
-    /// <summary>Trouve la zone qui contient ce point (null si aucune).</summary>
+    /// <summary>Finds the zone containing a point.</summary>
+    /// <param name="worldPoint">Point in world space.</param>
+    /// <returns>The first zone found that contains the point, or null if none. If zones overlap, which one is returned is unspecified.</returns>
     public static MonsterZone FindAt(Vector3 worldPoint)
     {
         foreach (MonsterZone z in FindObjectsByType<MonsterZone>(FindObjectsSortMode.None))

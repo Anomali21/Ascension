@@ -3,21 +3,24 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// CONSTRUIT LA MAP DE TEST "TOUR" dans la scène ouverte (menu Escalade > Construire la map de test).
-/// Tout est rangé sous un objet "Map_Tour" : relancer le menu le supprime et le reconstruit.
-///
-/// Parcours (le joueur part en bas, face au mur) :
-///   A. Grand mur (0 -> 14 m) avec des prises en zigzag + 2 rebords pour se reposer.
-///   B. Plateau (14 m) : checkpoint, objets à ramasser, entrée du TUNNEL.
-///   C. Tunnel vertical (14 -> 32 m) : prises en spirale sur les 4 murs intérieurs, petits rebords dans les coins.
-///   D. Plateforme haute (32 m) : checkpoint, objets.
-///   E. Pilier final (32 -> 50 m) : prises plus rares, un TROU sans prise (piton / barre / double saut !),
-///      rebords de rattrapage tous les ~5 m, prises flottantes, monstres volants.
-///   F. Sommet (50 m) : checkpoint + drapeau.
-///
-/// Les couleurs : gris = mur, beige = rebord plat (on peut s'y accrocher et s'y reposer),
-///                vert/gris = checkpoint, cube qui tourne = objet à ramasser.
+/// Builds the "Tower" test map in the currently open scene (menu Escalade > Construire la map de test (tour)).
 /// </summary>
+/// <remarks>
+/// <para>Everything is parented under a "Map_Tour" object: running the menu again deletes it and rebuilds it (with Undo support).
+/// The layout uses a fixed random seed, so the map is identical on every build.</para>
+/// <para>Route (the player starts at the bottom, facing the wall):</para>
+/// <list type="bullet">
+/// <item>A. Main wall (0 to 14 m) with zigzag holds and 2 resting ledges.</item>
+/// <item>B. Plateau (14 m): checkpoint, item pickups, entrance of the tunnel.</item>
+/// <item>C. Vertical tunnel (14 to 32 m): holds spiralling across the 4 inner walls, small corner ledges.</item>
+/// <item>D. Upper platform (32 m): checkpoint, item pickups.</item>
+/// <item>E. Final pillar (32 to 50 m): sparser holds, a hold-free gap (requires piton / bar / double jump),
+/// catch ledges every ~5 m, floating holds, flying monsters.</item>
+/// <item>F. Summit (50 m): checkpoint and flag.</item>
+/// </list>
+/// <para>Colour code: grey = wall, beige = flat ledge (can be grabbed to rest), grey/green = checkpoint,
+/// spinning cube = item pickup.</para>
+/// </remarks>
 public static class ClimbingMapBuilder
 {
     private const string RootName = "Map_Tour";
@@ -26,15 +29,20 @@ public static class ClimbingMapBuilder
     private const string ItemsFolder = "Assets/Asset/Prefab/Items/";
     private const string MaterialsFolder = "Assets/Asset/Climbing/Map";
 
+    // Build state shared by the helper methods during a single Build() call.
     private static Transform root;
     private static GameObject holdPrefab;
     private static Material wallMat, ledgeMat, tunnelMat, padMat, flagMat;
     private static System.Random rng;
 
+    /// <summary>
+    /// Rebuilds the whole tower map (floor, sections A to F, materials), moves the player to the start
+    /// and places the test items.
+    /// </summary>
     [MenuItem("Escalade/Construire la map de test (tour)")]
     public static void Build()
     {
-        rng = new System.Random(42); // même "hasard" à chaque fois : la map est toujours identique
+        rng = new System.Random(42); // Same "randomness" every time: the map is always identical.
         holdPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HoldPrefabPath);
         if (holdPrefab == null) { Debug.LogError("Prefab de prise introuvable : " + HoldPrefabPath); return; }
         CreateMaterials();
@@ -59,17 +67,17 @@ public static class ClimbingMapBuilder
     }
 
     // ------------------------------------------------------------------
-    //  Objets à tester (au départ, à gauche et à droite) + marteau d'office
+    //  Test items (left and right of the start) + hammer given by default
     // ------------------------------------------------------------------
 
     private const string TestItemsRootName = "Objets_A_Tester";
     private static readonly Vector3 PlayerStart = new Vector3(0f, 0f, 0.5f);
 
     /// <summary>
-    /// Pose les objets à ramasser de part et d'autre du départ (rangés sous "Objets_A_Tester",
-    /// relancer = reconstruire) et donne le marteau seul au départ.
-    /// Ne touche PAS à la map (Map_Tour).
+    /// Places the item pickups on both sides of the start position (grouped under "Objets_A_Tester";
+    /// running it again rebuilds them) and makes the hammer the only starting item.
     /// </summary>
+    /// <remarks>Does NOT modify the map itself (Map_Tour).</remarks>
     [MenuItem("Escalade/Placer les objets à tester (gauche - droite)")]
     public static void BuildTestItems()
     {
@@ -78,10 +86,10 @@ public static class ClimbingMapBuilder
         var group = new GameObject(TestItemsRootName).transform;
         Undo.RegisterCreatedObjectUndo(group.gameObject, "Objets à tester");
 
-        // À gauche du départ.
+        // Left of the start.
         TestItem("Piton",      new Vector3(-3.0f, 1.1f, 0.5f), 5, group);
         TestItem("DoubleSaut", new Vector3(-4.2f, 1.1f, 0.5f), 0, group);
-        // À droite du départ.
+        // Right of the start.
         TestItem("Barre",      new Vector3(1.8f, 1.1f, 0.5f), 0, group);
         TestItem("Jet",        new Vector3(3.0f, 1.1f, 0.5f), 2, group);
 
@@ -90,6 +98,7 @@ public static class ClimbingMapBuilder
         Debug.Log("[ClimbingMapBuilder] Objets à tester placés (marteau d'office dans l'inventaire).");
     }
 
+    // Creates a test pickup with a short respawn delay so items can be re-tested quickly.
     private static void TestItem(string itemName, Vector3 pos, int amount, Transform parent)
     {
         var item = AssetDatabase.LoadAssetAtPath<Item>(ItemsFolder + "Item_" + itemName + ".prefab");
@@ -100,7 +109,7 @@ public static class ClimbingMapBuilder
         var so = new SerializedObject(g.AddComponent<ItemPickup>());
         so.FindProperty("itemPrefab").objectReferenceValue = item;
         so.FindProperty("amount").intValue = amount;
-        so.FindProperty("respawnDelay").floatValue = 5f; // on peut le reprendre vite pour retester
+        so.FindProperty("respawnDelay").floatValue = 5f; // Can be picked up again quickly for re-testing.
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -108,13 +117,13 @@ public static class ClimbingMapBuilder
     //  Sections
     // ------------------------------------------------------------------
 
-    // A. Mur de départ : face avant en z = 3, de 0 à 14 m.
+    // A. Starting wall: front face at z = 3, from 0 to 14 m.
     private static void BuildMainWall()
     {
         Transform s = Group("A_MurPrincipal");
         Box("Mur", new Vector3(0f, 7f, 3.5f), new Vector3(8f, 14f, 1f), wallMat, s);
 
-        // Prises en zigzag : 2 prises par rangée autour d'un "chemin" qui serpente.
+        // Zigzag holds: 2 holds per row around a meandering "path".
         float pathX = 0f;
         for (float y = 0.9f; y < 13.8f; y += 0.5f)
         {
@@ -123,26 +132,26 @@ public static class ClimbingMapBuilder
             Hold(new Vector3(pathX + 0.35f, y + 0.2f, 2.92f), s);
         }
 
-        // Rebords pour se reposer (plats -> on s'y accroche et les mains fatiguent moins).
+        // Resting ledges (flat surfaces: the player can grab them and the hands tire more slowly).
         Ledge("Rebord_4m", new Vector3(-2.5f, 4.5f, 2.7f), new Vector3(2f, 0.2f, 0.6f), s);
         Ledge("Rebord_9m", new Vector3(2.5f, 9f, 2.7f), new Vector3(2f, 0.2f, 0.6f), s);
 
-        // Zone du monstre : seulement DEVANT le grand mur (pas sur le plateau ni dans le tunnel).
+        // Monster zone: only IN FRONT of the main wall (not on the plateau nor inside the tunnel).
         Zone("Zone_Monstres_Mur", new Vector3(0f, 7.5f, -1.25f), new Vector3(12f, 17f, 9.5f), s);
         Spawner("Monstres_Mur", new Vector3(0f, 8f, -1.5f), 1, s);
     }
 
-    // B. Plateau au sommet du mur (14 m).
+    // B. Plateau on top of the main wall (14 m).
     private static void BuildPlateau()
     {
         Transform s = Group("B_Plateau");
-        Box("Plateau", new Vector3(0f, 13.85f, 6.75f), new Vector3(8f, 0.3f, 5.5f), ledgeMat, s); // commence derrière le mur (z = 4) : pas de chevauchement
+        Box("Plateau", new Vector3(0f, 13.85f, 6.75f), new Vector3(8f, 0.3f, 5.5f), ledgeMat, s); // Starts behind the wall (z = 4): no overlap.
         CheckpointZone("Checkpoint_14m", new Vector3(-2.5f, 14f, 5f), s);
         Pickup("Piton", new Vector3(2.5f, 14.6f, 4.5f), 3, s);
         Pickup("Jet", new Vector3(2.5f, 14.6f, 5.5f), 1, s);
     }
 
-    // C. Tunnel vertical : intérieur 1,8 x 1,8 m, centré en (0, z = 7), de 14 à 32 m.
+    // C. Vertical tunnel: 1.8 x 1.8 m interior, centred at (x = 0, z = 7), from 14 to 32 m.
     private static void BuildTunnel()
     {
         Transform s = Group("C_Tunnel");
@@ -153,7 +162,7 @@ public static class ClimbingMapBuilder
         Box("Mur_Gauche", new Vector3(-half, cy, cz), new Vector3(wall, h, inner), tunnelMat, s);
         Box("Mur_Droit", new Vector3(half, cy, cz), new Vector3(wall, h, inner), tunnelMat, s);
 
-        // Mur avant avec une porte (1,2 m de large, 2,4 m de haut) pour entrer depuis le plateau.
+        // Front wall with a doorway (1.2 m wide, 2.4 m high) to enter from the plateau.
         const float doorW = 1.2f, doorH = 2.4f;
         float sideW = (full - doorW) / 2f;
         Box("Mur_Avant_G", new Vector3(-(doorW / 2f + sideW / 2f), cy, cz - half), new Vector3(sideW, h, wall), tunnelMat, s);
@@ -161,13 +170,13 @@ public static class ClimbingMapBuilder
         float lintelH = h - doorH;
         Box("Mur_Avant_Haut", new Vector3(0f, bottom + doorH + lintelH / 2f, cz - half), new Vector3(doorW, lintelH, wall), tunnelMat, s);
 
-        // Prises en spirale : on change de mur toutes les 3 rangées (fond -> droite -> avant -> gauche).
-        float face = inner / 2f - 0.08f; // juste devant la face intérieure
+        // Spiral holds: switch to the next wall every 3 rows (back -> right -> front -> left).
+        float face = inner / 2f - 0.08f; // Just in front of the inner face.
         int row = 0;
         for (float y = bottom + 1f; y < top - 0.3f; y += 0.5f, row++)
         {
             int side = (row / 3) % 4;
-            if (side == 2 && y < bottom + doorH + 0.4f) side = 0; // pas de prises au-dessus du vide de la porte
+            if (side == 2 && y < bottom + doorH + 0.4f) side = 0; // No holds floating over the doorway opening.
             float a = Rand(-0.55f, 0.15f), b = a + 0.5f;
             switch (side)
             {
@@ -178,54 +187,55 @@ public static class ClimbingMapBuilder
             }
         }
 
-        // Petits rebords dans les coins pour souffler (et se rattraper en cas de chute).
+        // Small corner ledges to catch a breath (and to catch oneself when falling).
         Ledge("Coin_20m", new Vector3(-0.6f, 20f, cz + 0.6f), new Vector3(0.6f, 0.15f, 0.6f), s);
         Ledge("Coin_26m", new Vector3(0.6f, 26f, cz - 0.6f), new Vector3(0.6f, 0.15f, 0.6f), s);
     }
 
-    // D. Plateforme à la sortie du tunnel (32 m), sur la droite.
+    // D. Platform at the tunnel exit (32 m), on the right-hand side.
     private static void BuildTopPlatform()
     {
         Transform s = Group("D_PlateformeHaute");
-        Box("Plateforme", new Vector3(4.35f, 31.85f, 8f), new Vector3(6.3f, 0.3f, 6f), ledgeMat, s); // collée au mur droit du tunnel (x = 1,2)
+        Box("Plateforme", new Vector3(4.35f, 31.85f, 8f), new Vector3(6.3f, 0.3f, 6f), ledgeMat, s); // Flush against the tunnel's right wall (x = 1.2).
         CheckpointZone("Checkpoint_32m", new Vector3(4.5f, 32f, 7f), s);
         Pickup("Piton", new Vector3(6f, 32.6f, 6f), 3, s);
         Pickup("Jet", new Vector3(6.5f, 32.6f, 7f), 1, s);
     }
 
-    // E. Pilier final : face avant en z = 11, de 32 à 50 m. F. Sommet.
+    // E. Final pillar: front face at z = 11, from 32 to 50 m. F. Summit.
     private static void BuildPillar()
     {
         Transform s = Group("E_Pilier");
         const float px = 4.5f, faceZ = 11f, bottom = 32f, top = 50f;
         Box("Pilier", new Vector3(px, (bottom + top) / 2f, faceZ + 1.5f), new Vector3(3f, top - bottom, 3f), wallMat, s);
 
-        // Prises plus espacées (0,7 m), avec un TROU sans prise entre 38 et 40,5 m :
-        // il faut un piton, la barre ou le double saut pour passer.
+        // More widely spaced holds (0.7 m), with a hold-free GAP between 38 and 40.5 m:
+        // a piton, the bar or the double jump is required to get past it.
         float pathX = px;
         for (float y = bottom + 0.9f; y < top - 0.3f; y += 0.7f)
         {
             if (y > 38f && y < 40.5f) continue;
             pathX = Mathf.Clamp(pathX + Rand(-0.5f, 0.5f), px - 1.1f, px + 1.1f);
             Hold(new Vector3(pathX, y, faceZ - 0.08f), s);
+            // Optional second hold, randomly left or right of the first one.
             if (rng.NextDouble() < 0.5) Hold(new Vector3(pathX + (rng.NextDouble() < 0.5 ? -0.45f : 0.45f), y + 0.25f, faceZ - 0.08f), s);
         }
 
-        // Rebords de rattrapage tous les ~5 m (larges : faciles à attraper en tombant).
+        // Catch ledges every ~5 m (wide, so they are easy to grab while falling).
         Ledge("Rattrapage_36m", new Vector3(px, 36f, faceZ - 0.4f), new Vector3(3f, 0.2f, 0.8f), s);
         Ledge("Rattrapage_41m", new Vector3(px, 41f, faceZ - 0.4f), new Vector3(3f, 0.2f, 0.8f), s);
         Ledge("Rattrapage_46m", new Vector3(px, 46f, faceZ - 0.4f), new Vector3(3f, 0.2f, 0.8f), s);
 
-        // Prises flottantes : une route alternative depuis la plateforme (il faut sauter !).
+        // Floating holds: an alternative route from the platform (requires jumping).
         Hold(new Vector3(1.5f, 34f, 9.5f), s);
         Hold(new Vector3(1.2f, 35.5f, 10f), s);
         Hold(new Vector3(1.8f, 37f, 10.3f), s);
 
-        // Zone à partir de 34 m : la plateforme de 32 m reste un endroit sûr.
+        // Monster zone starts at 34 m so the 32 m platform remains a safe spot.
         Zone("Zone_Monstres_Pilier", new Vector3(px, 43.5f, 7.5f), new Vector3(10f, 19f, 7f), s);
         Spawner("Monstres_Pilier", new Vector3(px, 42f, 7f), 2, s);
 
-        // F. Sommet
+        // F. Summit
         Transform f = Group("F_Sommet");
         CheckpointZone("Checkpoint_Sommet", new Vector3(px, top, faceZ + 1.5f), f);
         GameObject pole = Primitive(PrimitiveType.Cylinder, "Drapeau_Mat", new Vector3(px + 1f, top + 1f, faceZ + 2.5f), new Vector3(0.08f, 1f, 0.08f), flagMat, f);
@@ -235,9 +245,10 @@ public static class ClimbingMapBuilder
     }
 
     // ------------------------------------------------------------------
-    //  Briques de construction
+    //  Building blocks
     // ------------------------------------------------------------------
 
+    // Creates an empty section container under the map root.
     private static Transform Group(string name)
     {
         var g = new GameObject(name).transform;
@@ -245,6 +256,7 @@ public static class ClimbingMapBuilder
         return g;
     }
 
+    // Creates a primitive at a world position with the given scale and material.
     private static GameObject Primitive(PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material mat, Transform parent)
     {
         GameObject g = GameObject.CreatePrimitive(type);
@@ -256,14 +268,15 @@ public static class ClimbingMapBuilder
         return g;
     }
 
-    /// <summary>Un bloc solide (mur, sol, plateforme).</summary>
+    /// <summary>Creates a solid block (wall, floor, platform).</summary>
     private static GameObject Box(string name, Vector3 center, Vector3 size, Material mat, Transform parent = null)
         => Primitive(PrimitiveType.Cube, name, center, size, mat, parent);
 
-    /// <summary>Un rebord plat (beige) : on peut s'y accrocher grâce aux "surfaces plates" de ClimbHand.</summary>
+    /// <summary>Creates a flat (beige) ledge; it can be grabbed thanks to ClimbHand's "flat surfaces" support.</summary>
     private static GameObject Ledge(string name, Vector3 center, Vector3 size, Transform parent)
         => Box(name, center, size, ledgeMat, parent);
 
+    // Instantiates the hold prefab (kept as a prefab link) at a world position with a random rotation.
     private static void Hold(Vector3 pos, Transform parent)
     {
         var h = (GameObject)PrefabUtility.InstantiatePrefab(holdPrefab, parent);
@@ -271,6 +284,7 @@ public static class ClimbingMapBuilder
         h.transform.rotation = Quaternion.Euler(Rand(0f, 360f), Rand(0f, 360f), Rand(0f, 360f));
     }
 
+    // Creates a checkpoint: a 2 m trigger box standing on the floor plus a visual pad.
     private static void CheckpointZone(string name, Vector3 floorCenter, Transform parent)
     {
         var g = new GameObject(name);
@@ -282,11 +296,12 @@ public static class ClimbingMapBuilder
         box.size = new Vector3(2f, 2f, 2f);
         g.AddComponent<Checkpoint>();
 
-        // Visuel : un disque plat au sol (il devient vert une fois activé).
+        // Visual: a flat disc on the floor (turns green once the checkpoint is activated).
         GameObject pad = Primitive(PrimitiveType.Cylinder, "Pad", floorCenter + Vector3.up * 0.02f, new Vector3(1.5f, 0.02f, 1.5f), padMat, g.transform);
         Object.DestroyImmediate(pad.GetComponent<Collider>());
     }
 
+    // Creates an ItemPickup for the prefab "Item_<itemName>" (warns and skips if it does not exist).
     private static void Pickup(string itemName, Vector3 pos, int amount, Transform parent)
     {
         var item = AssetDatabase.LoadAssetAtPath<Item>(ItemsFolder + "Item_" + itemName + ".prefab");
@@ -301,7 +316,7 @@ public static class ClimbingMapBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    /// <summary>Une zone de monstres (boîte invisible) : ils ne chassent que si le joueur y est.</summary>
+    /// <summary>Creates a monster zone (invisible trigger box): monsters only hunt while the player is inside it.</summary>
     private static void Zone(string name, Vector3 center, Vector3 size, Transform parent)
     {
         var g = new GameObject(name);
@@ -313,6 +328,7 @@ public static class ClimbingMapBuilder
         g.AddComponent<MonsterZone>();
     }
 
+    // Creates a MonsterSpawner that spawns `count` flying monsters at the given position.
     private static void Spawner(string name, Vector3 pos, int count, Transform parent)
     {
         var monster = AssetDatabase.LoadAssetAtPath<Monster>(MonsterPrefabPath);
@@ -327,6 +343,7 @@ public static class ClimbingMapBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
+    // Moves the player rig (found through its ClimbingLocomotion component) to the start position, with Undo.
     private static void PlacePlayer(Vector3 pos)
     {
         var player = Object.FindFirstObjectByType<ClimbingLocomotion>();
@@ -335,6 +352,7 @@ public static class ClimbingMapBuilder
         player.transform.SetPositionAndRotation(pos, Quaternion.identity);
     }
 
+    // Creates or updates the map materials (URP Lit, flat colours) in the map materials folder.
     private static void CreateMaterials()
     {
         if (!AssetDatabase.IsValidFolder(MaterialsFolder)) AssetDatabase.CreateFolder("Assets/Asset/Climbing", "Map");
@@ -345,6 +363,7 @@ public static class ClimbingMapBuilder
         flagMat   = Mat("M_Map_Drapeau",    new Color(1f, 0.25f, 0.2f));
     }
 
+    // Loads the material asset or creates it, then (re)applies its base colour.
     private static Material Mat(string name, Color color)
     {
         string path = MaterialsFolder + "/" + name + ".mat";
@@ -359,5 +378,6 @@ public static class ClimbingMapBuilder
         return m;
     }
 
+    // Seeded uniform random float in [min, max).
     private static float Rand(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 }

@@ -4,14 +4,19 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Tests RAPIDES (EditMode) de la campagne : bouts de map valides et génération correcte.
-/// Le Test Runner les lance dans une scène temporaire : ta scène ouverte n'est pas modifiée.
+/// Fast EditMode tests for the campaign: map chunk validity and correctness of the procedural generation.
 /// </summary>
+/// <remarks>
+/// The Test Runner executes them in a temporary scene, so the scene currently open in the editor is not modified.
+/// Requires the chunk library asset at <see cref="CampaignEditorTools.LibraryPath"/>.
+/// </remarks>
 public class CampaignTests
 {
     private ChunkLibrary library;
+    // Objects created by a test, destroyed in TearDown.
     private readonly List<GameObject> created = new List<GameObject>();
 
+    /// <summary>Loads the chunk library and fails the test immediately if it is missing.</summary>
     [SetUp]
     public void SetUp()
     {
@@ -19,7 +24,7 @@ public class CampaignTests
         Assert.IsNotNull(library, "Bibliothèque introuvable : " + CampaignEditorTools.LibraryPath);
     }
 
-    /// <summary>On supprime tout ce que le test a créé (le Test Runner travaille dans une scène temporaire).</summary>
+    /// <summary>Destroys everything the test created, including the generated campaign root (the Test Runner works in a temporary scene).</summary>
     [TearDown]
     public void TearDown()
     {
@@ -29,8 +34,10 @@ public class CampaignTests
         if (generated != null) Object.DestroyImmediate(generated);
     }
 
+    // Registers a component's GameObject for cleanup in TearDown and returns the component.
     private T Track<T>(T c) where T : Component { created.Add(c.gameObject); return c; }
 
+    // Creates a CampaignGenerator wired to the library with the given chunk count and rest frequency.
     private CampaignGenerator NewGenerator(int normalCount = 6, int restEvery = 3)
     {
         var gen = Track(new GameObject("TestGenerator").AddComponent<CampaignGenerator>());
@@ -43,9 +50,10 @@ public class CampaignTests
     }
 
     // ------------------------------------------------------------------
-    //  Les bouts de map
+    //  Map chunks
     // ------------------------------------------------------------------
 
+    /// <summary>Verifies the library contains at least one start, normal and finish chunk, and no missing (deleted) entries.</summary>
     [Test]
     public void Library_HasEveryChunkType()
     {
@@ -55,6 +63,7 @@ public class CampaignTests
         CollectionAssert.AllItemsAreNotNull(library.chunks, "Un bout de la bibliothèque a été supprimé : relance Campagne > Ranger tous les bouts.");
     }
 
+    /// <summary>Verifies every difficulty level from 1 to 5 has at least one normal chunk.</summary>
     [Test]
     public void EveryDifficulty_HasANormalChunk()
     {
@@ -66,12 +75,17 @@ public class CampaignTests
         }
     }
 
-    /// <summary>Un test par bout de map : Entree, Sortie, sol sous la Sortie et 1,5 m devant.</summary>
+    /// <summary>
+    /// Verifies one library chunk (one test case per chunk): it has an entry point; non-finish chunks have an upright exit
+    /// with floor under it and 1.5 m in front of it; start chunks have floor under the entry point.
+    /// </summary>
+    /// <param name="chunkName">Name of the chunk prefab in the library.</param>
     [TestCaseSource(nameof(ChunkNames))]
     public void Chunk_IsValid(string chunkName)
     {
         MapChunk prefab = library.chunks.Find(c => c != null && c.name == chunkName);
         MapChunk c = Track(Object.Instantiate(prefab));
+        // Colliders of a freshly instantiated object must be synced before ClosestPoint/bounds queries.
         Physics.SyncTransforms();
 
         Assert.IsNotNull(c.Entree, "Pas d'Entree.");
@@ -87,6 +101,7 @@ public class CampaignTests
             Assert.IsTrue(MapChunkEditor.HasFloor(c, c.Entree.position), "Départ : pas de sol sous l'Entree.");
     }
 
+    // Test case source: names of all non-null chunks in the library (empty if the library is missing).
     private static IEnumerable<string> ChunkNames()
     {
         var lib = AssetDatabase.LoadAssetAtPath<ChunkLibrary>(CampaignEditorTools.LibraryPath);
@@ -95,9 +110,13 @@ public class CampaignTests
     }
 
     // ------------------------------------------------------------------
-    //  La génération
+    //  Generation
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Verifies, for seeds 1 to 20, the campaign structure (chunk count, start first, finish last), that each chunk's entry
+    /// matches the previous chunk's exit in position and rotation, and that non-adjacent chunks do not overlap.
+    /// </summary>
     [Test]
     public void Generate_ManySeeds_StructureJointsAndNoOverlap()
     {
@@ -108,7 +127,7 @@ public class CampaignTests
             Physics.SyncTransforms();
             var placed = gen.Placed;
 
-            // Départ + 6 Normal + 1 Repos (après le 3e) + Arrivée = 9
+            // Start + 6 Normal + 1 Rest (after the 3rd) + Finish = 9
             Assert.AreEqual(9, placed.Count, $"Graine {seed} : mauvais nombre de bouts.");
             Assert.AreEqual(MapChunk.ChunkType.Depart, placed[0].Type, $"Graine {seed} : ne commence pas par un Départ.");
             Assert.AreEqual(MapChunk.ChunkType.Arrivee, placed[placed.Count - 1].Type, $"Graine {seed} : ne finit pas par une Arrivée.");
@@ -121,6 +140,8 @@ public class CampaignTests
                     $"Graine {seed} : {placed[i].name} n'est pas tourné comme la Sortie précédente.");
             }
 
+            // Adjacent chunks touch by design, so only pairs at least 2 apart are checked; bounds are shrunk by 0.2 m
+            // to tolerate contact at shared faces.
             for (int i = 0; i < placed.Count; i++)
                 for (int j = i + 2; j < placed.Count; j++)
                 {
@@ -132,6 +153,7 @@ public class CampaignTests
         gen.Clear();
     }
 
+    /// <summary>Verifies generation is deterministic: the same seed yields the same chunks at the same positions.</summary>
     [Test]
     public void Generate_SameSeed_SameCampaign()
     {
@@ -144,12 +166,13 @@ public class CampaignTests
         gen.Clear();
     }
 
+    /// <summary>Verifies a rest chunk is inserted after every <c>restEvery</c> normal chunks (but not right before the finish).</summary>
     [Test]
     public void Generate_RestChunkInsertedEveryX()
     {
         var gen = NewGenerator(normalCount: 6, restEvery: 2);
         gen.Generate(5);
-        // D N N R N N R N N A
+        // Expected sequence: Start N N Rest N N Rest N N Finish
         var types = gen.Placed.ConvertAll(c => c.Type);
         Assert.AreEqual(MapChunk.ChunkType.Repos, types[3]);
         Assert.AreEqual(MapChunk.ChunkType.Repos, types[6]);
@@ -157,6 +180,7 @@ public class CampaignTests
         gen.Clear();
     }
 
+    /// <summary>Verifies <c>AlignEntreeTo</c> moves and rotates the chunk so its entry point lands exactly on the given anchor.</summary>
     [Test]
     public void AlignEntreeTo_PutsEntreeExactlyOnAnchor()
     {

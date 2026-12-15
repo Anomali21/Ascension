@@ -2,29 +2,42 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// LAMPE FRONTALE : une lumière attachée à la vision du joueur (CenterEyeAnchor), pour voir dans le noir.
-///
-/// Rien à faire à la main : à chaque chargement de scène, si un joueur (ClimbingLocomotion) est présent
-/// et que sa tête n'a pas encore de "Lampe frontale", elle est ajoutée automatiquement.
-/// Si la lampe est déjà dans la scène (menu Escalade > Appliquer l'ambiance sombre), on garde celle-là :
-/// tu peux donc la régler dans l'Inspector scène par scène.
+/// Head lamp: a light attached to the player's view (CenterEyeAnchor), to see in the dark.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Nothing to set up by hand: on every scene load, if a player (<see cref="ClimbingLocomotion"/>) is present
+/// and its head has no lamp yet, one is added automatically (a spot light plus a small point-light aura).
+/// </para>
+/// <para>
+/// If the lamp already exists in the scene (editor menu "Escalade &gt; Appliquer l'ambiance sombre"),
+/// that one is kept, so it can be tuned in the Inspector on a per-scene basis.
+/// Lamps are identified by GameObject name (<see cref="LampName"/>, <see cref="AuraName"/>).
+/// </para>
+/// </remarks>
 public static class HeadLamp
 {
+    /// <summary>GameObject name of the spot light under the head (used to detect an existing lamp).</summary>
     public const string LampName = "Lampe frontale";
+    /// <summary>GameObject name of the short-range point light around the player.</summary>
     public const string AuraName = "Lueur proche";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Init()
     {
+        // Unsubscribe first so the handler is never registered twice.
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
-        EnsureInScene(); // la première scène est déjà chargée
+        EnsureInScene(); // the first scene is already loaded
     }
 
     private static void OnSceneLoaded(Scene s, LoadSceneMode m) => EnsureInScene();
 
-    /// <summary>Ajoute la lampe sur la tête de chaque joueur de la scène, si elle manque.</summary>
+    /// <summary>Adds the lamp to the head of every player in the loaded scenes, if missing.</summary>
+    /// <remarks>
+    /// The head is looked up at "TrackingSpace/CenterEyeAnchor" under the player, falling back to
+    /// <see cref="Camera.main"/> when it is a child of the player.
+    /// </remarks>
     public static void EnsureInScene()
     {
         foreach (ClimbingLocomotion player in Object.FindObjectsByType<ClimbingLocomotion>(FindObjectsSortMode.None))
@@ -36,7 +49,12 @@ public static class HeadLamp
         }
     }
 
-    /// <summary>Crée la lampe (spot) + une petite lueur autour du joueur sous "head". Ne fait rien si elle existe.</summary>
+    /// <summary>
+    /// Creates the lamp (spot light) and a small glow around the player under <paramref name="head"/>.
+    /// Does nothing if the lamp already exists.
+    /// </summary>
+    /// <param name="head">The camera / head transform to attach the lights to.</param>
+    /// <returns>The new or existing spot light.</returns>
     public static Light Attach(Transform head)
     {
         Transform existing = head.Find(LampName);
@@ -52,12 +70,12 @@ public static class HeadLamp
         lamp.range = 16f;
         lamp.spotAngle = 75f;
         lamp.innerSpotAngle = 35f;
-        lamp.shadows = LightShadows.Hard; // ombres simples : moins coûteux sur Quest
-        lamp.renderMode = LightRenderMode.ForcePixel; // toujours prioritaire sur les autres lumières
+        lamp.shadows = LightShadows.Hard; // hard shadows: cheaper on Quest
+        lamp.renderMode = LightRenderMode.ForcePixel; // always takes priority over other lights
 
         if (head.Find(AuraName) == null)
         {
-            // Petite lumière autour du joueur pour voir ses mains et le mur tout proche.
+            // Small light around the player to see their hands and the nearby wall.
             var aura = new GameObject(AuraName);
             aura.transform.SetParent(head, false);
             var p = aura.AddComponent<Light>();

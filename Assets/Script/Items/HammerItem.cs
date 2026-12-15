@@ -2,76 +2,83 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// MARTEAU : frappe tout ce qui peut prendre des coups (IDamageable : monstres...)
-/// dans une petite zone devant la caméra (PC) ou devant la main (VR).
+/// Hammer: hits everything that can take damage (<see cref="IDamageable"/>: monsters...)
+/// in a cone in front of the camera (desktop) or a small sphere in front of the hand (VR).
 /// </summary>
+/// <remarks>
+/// When a <c>model</c> is assigned, the hammer renders its own held model (parented to the camera on
+/// desktop or to the holding hand in VR) and animates a swing around the wrist; otherwise a brief
+/// placeholder cube is flashed at the impact point.
+/// </remarks>
 public class HammerItem : Item
 {
-    [Header("Marteau")]
+    [Header("Hammer")]
     [SerializeField] private int damage = 1;
-    [Tooltip("Force de la poussée donnée à la cible.")]
+    [Tooltip("Knockback force applied to the target.")]
     [SerializeField] private float pushForce = 6f;
 
-    [Header("PC : cône devant la caméra")]
-    [Tooltip("Portée de la frappe en PC (m, depuis la caméra).")]
+    [Header("Desktop: cone in front of the camera")]
+    [Tooltip("Hit range on desktop (m, from the camera).")]
     [SerializeField] private float desktopReach = 2f;
-    [Tooltip("Demi-angle du cône de frappe en PC (°) : pas besoin de viser au pixel près.")]
+    [Tooltip("Half-angle of the hit cone on desktop (°): no need for pixel-perfect aiming.")]
     [SerializeField] private float coneAngleDesktop = 40f;
 
-    [Header("VR : boule devant la main")]
-    [Tooltip("Distance du centre de la frappe (VR : depuis la main).")]
+    [Header("VR: sphere in front of the hand")]
+    [Tooltip("Distance of the hit center from the hand (VR).")]
     [SerializeField] private float reachVR = 0.35f;
-    [Tooltip("Rayon de la zone de frappe (VR).")]
+    [Tooltip("Radius of the hit zone (VR).")]
     [SerializeField] private float hitRadius = 0.6f;
     [SerializeField] private Color hammerColor = new Color(0.45f, 0.3f, 0.2f);
 
-    [Header("Modèle tenu en main")]
-    [Tooltip("Le modèle 3D du marteau (Assets/blender/Martal.fbx). Vide = ancien cube éclair.")]
+    [Header("Held model")]
+    [Tooltip("The hammer's 3D model (Assets/blender/Martal.fbx). Empty = legacy flashing cube.")]
     [SerializeField] private GameObject model;
-    [Tooltip("Longueur du marteau en main (m) : le modèle est mis à l'échelle pour faire cette taille.")]
+    [Tooltip("Length of the held hammer (m): the model is scaled to this size.")]
     [SerializeField] private float modelLength = 0.45f;
-    [Tooltip("PC : position du marteau par rapport à la caméra (droite, bas, devant).")]
+    [Tooltip("Desktop: hammer position relative to the camera (right, down, forward).")]
     [SerializeField] private Vector3 desktopOffset = new Vector3(0.3f, -0.4f, 0.5f);
-    [Tooltip("PC : inclinaison au repos (°).")]
+    [Tooltip("Desktop: rest tilt (°).")]
     [SerializeField] private Vector3 desktopRestEuler = new Vector3(-15f, -10f, 0f);
 
-    [Tooltip("VR : inclinaison au repos (°), par rapport à la manette.\n" +
-             "(-60, 0, 0) = manche vertical dans le poing, tête en haut, face vers l'avant quand on pointe devant soi\n" +
-             "(avec OpenXR, l'ancre de la manette suit la poignée, inclinée de 60°).")]
+    [Tooltip("VR: rest tilt (°), relative to the controller.\n" +
+             "(-60, 0, 0) = handle upright in the fist, head on top, striking face forward when pointing ahead\n" +
+             "(with OpenXR, the controller anchor follows the grip, which is tilted by 60°).")]
     [SerializeField] private Vector3 vrRestEuler = new Vector3(-60f, 0f, 0f);
-    [Tooltip("VR : décalage du poignet par rapport à la manette (m).")]
+    [Tooltip("VR: wrist offset relative to the controller (m).")]
     [SerializeField] private Vector3 vrOffset = Vector3.zero;
-    [Tooltip("Rotation du modèle Blender pour que le manche soit sur +Y et la face de frappe vers +Z.")]
+    [Tooltip("Rotation applied to the Blender model so the handle lies along +Y and the striking face points to +Z.")]
     [SerializeField] private Vector3 modelEuler = new Vector3(0f, 90f, 0f);
-    [Tooltip("Où la main tient le manche : 0 = tout en bas, 1 = sous la tête.")]
+    [Tooltip("Where the hand holds the handle: 0 = very bottom, 1 = just below the head.")]
     [SerializeField, Range(0f, 1f)] private float gripPoint = 0.15f;
 
     [Header("Swing")]
-    [Tooltip("Durée de la descente (s).")]
+    [Tooltip("Duration of the downswing (s).")]
     [SerializeField] private float swingDownTime = 0.09f;
-    [Tooltip("Durée du retour (s).")]
+    [Tooltip("Duration of the return (s).")]
     [SerializeField] private float swingBackTime = 0.22f;
-    [Tooltip("Angle du coup en PC (°).")]
+    [Tooltip("Swing angle on desktop (°).")]
     [SerializeField] private float swingAngleDesktop = 85f;
-    [Tooltip("Angle du coup en VR (°) : plus petit, c'est le bras du joueur qui fait le vrai geste.")]
+    [Tooltip("Swing angle in VR (°): smaller, since the player's arm performs the real motion.")]
     [SerializeField] private float swingAngleVR = 45f;
 
+    // Reused overlap buffer (no allocation per hit).
     private readonly Collider[] buffer = new Collider[64];
 
-    /// <summary>Nombre de cibles touchées au dernier coup (pratique pour tester).</summary>
+    /// <summary>Number of targets hit by the last swing (handy for testing).</summary>
     public int LastHitCount { get; private set; }
 
+    /// <inheritdoc />
     protected override bool OnUse(ItemUseContext ctx)
     {
         bool desktop = ctx.Inventory != null && ctx.Inventory.IsDesktop;
-        // PC : on ramasse tout dans la portée, puis on garde ce qui est dans le cône du regard.
-        // VR : petite boule devant la main (c'est le geste qui vise).
+        // Desktop: gather everything within reach, then keep only what lies inside the view cone.
+        // VR: small sphere in front of the hand (the player's gesture does the aiming).
         Vector3 center = desktop ? ctx.Origin : ctx.Origin + ctx.Direction * reachVR;
         float radius = desktop ? desktopReach : hitRadius;
 
-        // On cherche aussi les triggers (les monstres en ont un).
+        // Include triggers too (monsters have one).
         int count = Physics.OverlapSphereNonAlloc(center, radius, buffer, ~0, QueryTriggerInteraction.Collide);
-        var alreadyHit = new HashSet<IDamageable>(); // un monstre avec plusieurs colliders = 1 seul coup
+        var alreadyHit = new HashSet<IDamageable>(); // a monster with several colliders is hit only once
         for (int i = 0; i < count; i++)
         {
             IDamageable target = buffer[i].GetComponentInParent<IDamageable>();
@@ -85,33 +92,35 @@ public class HammerItem : Item
 
         if (model != null) swingStart = Time.time;
         else ShowSwing(desktop ? ctx.Origin + ctx.Direction * 1.1f : center, ctx.Direction);
-        return true; // on peut frapper dans le vide
+        return true; // swinging at nothing is still a valid use
     }
 
-    /// <summary>Le point du collider le plus proche de l'axe du regard est-il dans le cône ?</summary>
+    /// <summary>Is the collider's point closest to the view axis inside the desktop hit cone?</summary>
     private bool InCone(Collider col, Vector3 origin, Vector3 dir)
     {
         Vector3 onAxis = origin + dir * Mathf.Min(desktopReach, Vector3.Distance(origin, col.bounds.center));
         Vector3 closest = col.ClosestPoint(onAxis);
         Vector3 to = closest - origin;
-        if (to.sqrMagnitude < 0.0001f) return true; // collé à la tête
+        if (to.sqrMagnitude < 0.0001f) return true; // touching the head
         return Vector3.Angle(dir, to) <= coneAngleDesktop;
     }
 
     // ------------------------------------------------------------------
-    //  Modèle en main + swing
+    //  Held model + swing animation
     // ------------------------------------------------------------------
 
-    private Transform pivot;          // point de prise (le poignet) : c'est lui qui tourne
-    private ClimbHand holdingHand;    // VR : main qui tient le marteau
+    private Transform pivot;          // grip point (the wrist): this is what rotates during the swing
+    private ClimbHand holdingHand;    // VR: hand holding the hammer
 
+    /// <inheritdoc />
     public override GameObject PreviewModel => model;
 
     /// <inheritdoc />
-    public override bool HasOwnHeldModel => true;
+    /// <remarks>Only when a hammer model is assigned; otherwise <see cref="HandVisual"/> shows its generic in-fist visual.</remarks>
+    public override bool HasOwnHeldModel => model != null;
     private float swingStart = -10f;
 
-    /// <summary>Le marteau est-il en train de frapper ? (pratique pour tester)</summary>
+    /// <summary>Is the hammer currently mid-swing? (handy for testing)</summary>
     public bool IsSwinging => Time.time - swingStart < swingDownTime + swingBackTime;
 
     private void LateUpdate()
@@ -120,10 +129,10 @@ public class HammerItem : Item
         if (pivot == null) BuildHeldModel();
 
         bool desktop = Owner.IsDesktop;
-        holdingHand = Owner.HandHolding(this); // null = le marteau n'est dans aucune main
+        holdingHand = Owner.HandHolding(this); // null = the hammer is in no hand
         Transform parent = desktop ? Owner.Head : holdingHand != null ? holdingHand.transform : null;
 
-        // Visible seulement s'il est en main (et, en VR, si cette main ne tient pas une prise).
+        // Visible only when held (and, in VR, when that hand is not gripping a hold).
         bool show = parent != null && holdingHand != null
                     && (desktop || !holdingHand.IsGrabbing);
         pivot.gameObject.SetActive(show);
@@ -131,52 +140,52 @@ public class HammerItem : Item
 
         if (pivot.parent != parent) pivot.SetParent(parent, false);
 
-        // Repos : PC = en bas à droite de l'écran, manche vers le haut ;
-        //         VR = tenu comme un vrai marteau : manche dans le poing, tête en haut, face vers l'avant.
-        PlaceModel(); // (refait à chaque frame : on peut régler les valeurs en Play mode)
+        // Rest pose: desktop = bottom-right of the screen, handle up;
+        //            VR = held like a real hammer: handle in the fist, head on top, face forward.
+        PlaceModel(); // (re-applied every frame so values can be tuned in Play mode)
         Quaternion rest = Quaternion.Euler(desktop ? desktopRestEuler : vrRestEuler);
         pivot.localPosition = desktop ? desktopOffset : vrOffset;
         float angle = SwingCurve() * (desktop ? swingAngleDesktop : swingAngleVR);
-        pivot.localRotation = rest * Quaternion.Euler(angle, 0f, 0f); // rotation autour du poignet
+        pivot.localRotation = rest * Quaternion.Euler(angle, 0f, 0f); // rotation around the wrist
     }
 
-    /// <summary>0 = repos, 1 = coup porté. Descente rapide, retour plus doux.</summary>
+    /// <summary>Swing progress: 0 = rest, 1 = impact. Fast downswing, softer return.</summary>
     private float SwingCurve()
     {
         float t = Time.time - swingStart;
         if (t < 0f) return 0f;
-        if (t < swingDownTime) { float k = t / swingDownTime; return k * k; } // accélère vers l'impact
+        if (t < swingDownTime) { float k = t / swingDownTime; return k * k; } // accelerates into the impact
         t -= swingDownTime;
         if (t < swingBackTime) return 1f - Mathf.SmoothStep(0f, 1f, t / swingBackTime);
         return 0f;
     }
 
     /// <summary>
-    /// Crée le marteau en main. Convention du pivot : manche le long de +Y, face de frappe vers +Z,
-    /// prise près du bas du manche. Le swing tourne autour de l'axe X du pivot.
+    /// Creates the held hammer. Pivot convention: handle along +Y, striking face toward +Z,
+    /// grip near the bottom of the handle. The swing rotates around the pivot's X axis.
     /// </summary>
     private void BuildHeldModel()
     {
         pivot = new GameObject("HammerHeld").transform;
         heldModel = ModelUtil.Spawn(model, pivot, "HammerModel").transform;
-        modelBounds = ModelUtil.LocalBounds(heldModel.gameObject); // mesuré dans le repère du modèle
+        modelBounds = ModelUtil.LocalBounds(heldModel.gameObject); // measured in the model's own space
         PlaceModel();
     }
 
     private Transform heldModel;
     private Bounds modelBounds;
 
-    /// <summary>Taille, rotation et point de prise du modèle dans le pivot (le pivot = le poignet).</summary>
+    /// <summary>Applies the model's scale, rotation and grip offset inside the pivot (the pivot = the wrist).</summary>
     private void PlaceModel()
     {
         if (heldModel == null) return;
         Bounds b = modelBounds;
         float scale = b.size.y > 0.0001f ? modelLength / b.size.y : 1f;
 
-        // Modèle Blender : manche sur Y, face de frappe vers -X → +90° autour de Y pour la mettre vers +Z.
+        // Blender model: handle along Y, striking face toward -X -> +90° around Y turns it toward +Z.
         heldModel.localRotation = Quaternion.Euler(modelEuler);
         heldModel.localScale = Vector3.one * scale;
-        // La main tient le manche à "gripPoint" de sa hauteur.
+        // The hand holds the handle at "gripPoint" of its height.
         Vector3 grip = new Vector3(0f, b.min.y + b.size.y * gripPoint, 0f);
         heldModel.localPosition = -(heldModel.localRotation * (grip * scale));
     }
@@ -186,7 +195,7 @@ public class HammerItem : Item
         if (pivot != null) Destroy(pivot.gameObject);
     }
 
-    /// <summary>Affiche une tête de marteau pendant un court instant.</summary>
+    /// <summary>Fallback visual when there is no model: shows a hammer-head cube for a brief moment.</summary>
     private void ShowSwing(Vector3 position, Vector3 direction)
     {
         GameObject head = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -198,5 +207,6 @@ public class HammerItem : Item
         Destroy(head, 0.12f);
     }
 
+    /// <summary>"..." while on cooldown, empty otherwise.</summary>
     public override string Status => CooldownRemaining > 0f ? "..." : "";
 }

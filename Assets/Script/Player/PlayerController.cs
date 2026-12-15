@@ -1,28 +1,32 @@
 using UnityEngine;
 
 /// <summary>
-/// Déplacement de base du joueur (CharacterController) : marche, sprint, saut, gravité, rotation.
-/// Indépendant du mode de contrôle : il lit l'input via IPlayerInputProvider.
+/// Basic player movement (CharacterController): walk, sprint, jump, gravity, rotation.
 /// </summary>
+/// <remarks>
+/// Independent of the control mode: input is read through <see cref="IPlayerInputProvider"/>, which is
+/// plugged in by <see cref="PlayerModeSelector"/>. This is a generic first-person controller, separate from
+/// the climbing locomotion (<see cref="ClimbingLocomotion"/>).
+/// </remarks>
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    [Header("Références")]
-    [Tooltip("La caméra (tête). Sert de référence pour la direction 'avant' et pour le pitch en mode PC.")]
+    [Header("References")]
+    [Tooltip("The camera (head). Used as the reference for the 'forward' direction and for pitch in PC mode.")]
     [SerializeField] private Transform head;
 
-    [Header("Mouvement")]
+    [Header("Movement")]
     [SerializeField] private float walkSpeed = 3f;
     [SerializeField] private float sprintSpeed = 6f;
     [SerializeField] private float jumpHeight = 1.2f;
     [SerializeField] private float gravity = -9.81f;
 
-    [Header("Caméra (PC)")]
+    [Header("Camera (PC)")]
     [SerializeField] private float minPitch = -85f;
     [SerializeField] private float maxPitch = 85f;
 
     [Header("VR")]
-    [Tooltip("En VR, recentre la capsule sous la tête du joueur (quand il se déplace physiquement dans la pièce).")]
+    [Tooltip("In VR, re-centers the capsule under the player's head (when they physically move around the room).")]
     [SerializeField] private bool followHeadInVR = true;
 
     private CharacterController controller;
@@ -30,12 +34,16 @@ public class PlayerController : MonoBehaviour
     private float verticalVelocity;
     private float pitch;
 
+    /// <summary>The input source currently driving the player (null until a mode is selected).</summary>
     public IPlayerInputProvider CurrentInput => input;
+    /// <summary>The camera / head transform.</summary>
     public Transform Head => head;
 
     private void Awake() => controller = GetComponent<CharacterController>();
 
-    /// <summary>Appelé par PlayerModeSelector pour brancher la bonne source d'input.</summary>
+    /// <summary>Plugs in the input source. Called by <see cref="PlayerModeSelector"/>.</summary>
+    /// <param name="provider">The new input provider (PC or VR).</param>
+    /// <remarks>Resets the pitch; if the provider controls pitch, the head rotation is reset as well.</remarks>
     public void SetInputProvider(IPlayerInputProvider provider)
     {
         input = provider;
@@ -52,13 +60,14 @@ public class PlayerController : MonoBehaviour
         HandleMovement();
     }
 
+    /// <summary>Applies yaw to the body and, in PC mode, pitch to the head.</summary>
     private void HandleRotation()
     {
         Vector2 look = input.LookDelta;
-        // Yaw : on tourne le corps entier.
+        // Yaw: rotate the whole body.
         transform.Rotate(0f, look.x, 0f, Space.World);
 
-        // Pitch : seulement en PC (en VR c'est la vraie tête du joueur).
+        // Pitch: PC only (in VR it is the player's real head).
         if (input.ControlsPitch && head != null)
         {
             pitch = Mathf.Clamp(pitch - look.y, minPitch, maxPitch);
@@ -66,9 +75,10 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    /// <summary>Horizontal movement relative to the gaze, plus jump and gravity.</summary>
     private void HandleMovement()
     {
-        // Direction "avant" = regard projeté au sol (marche aussi en VR où corps et tête diffèrent).
+        // "Forward" = gaze projected onto the ground (also works in VR where body and head differ).
         Transform reference = head != null ? head : transform;
         Vector3 forward = Vector3.ProjectOnPlane(reference.forward, Vector3.up);
         if (forward.sqrMagnitude < 0.01f) forward = transform.forward;
@@ -81,15 +91,15 @@ public class PlayerController : MonoBehaviour
 
         if (controller.isGrounded)
         {
-            if (verticalVelocity < 0f) verticalVelocity = -2f; // reste collé au sol
-            if (input.JumpPressed) verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            if (verticalVelocity < 0f) verticalVelocity = -2f; // stay glued to the ground
+            if (input.JumpPressed) verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity); // v = sqrt(2gh)
         }
         verticalVelocity += gravity * Time.deltaTime;
 
         controller.Move((horizontal + Vector3.up * verticalVelocity) * Time.deltaTime);
     }
 
-    /// <summary>En VR : adapte la capsule à la position/hauteur de la tête trackée.</summary>
+    /// <summary>VR: fits the capsule to the tracked head position/height.</summary>
     private void FollowHead()
     {
         if (head == null) return;

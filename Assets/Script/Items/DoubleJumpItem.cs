@@ -1,20 +1,22 @@
 using UnityEngine;
 
 /// <summary>
-/// DOUBLE SAUT : au sol = un saut normal ; en l'air = un saut supplémentaire.
-/// Le saut en l'air se recharge quand on touche le sol ou qu'on attrape une prise.
-/// Impossible tant qu'on est accroché (il faut lâcher d'abord).
+/// Double jump: on the ground it performs a normal jump; in the air it performs an extra jump.
 /// </summary>
+/// <remarks>
+/// Air jumps are restored when the player touches the ground or grabs a hold.
+/// Cannot be used while hanging on a hold (the player must let go first).
+/// </remarks>
 public class DoubleJumpItem : Item
 {
-    [Header("Saut")]
-    [Tooltip("Vitesse vers le haut donnée par le saut (m/s). 6 ≈ 1,8 m de haut.")]
+    [Header("Jump")]
+    [Tooltip("Upward speed given by the jump (m/s). 6 ≈ 1.8 m high.")]
     [SerializeField] private float jumpSpeed = 6f;
 
-    [Tooltip("Petite poussée vers l'avant (direction du regard) en m/s.")]
+    [Tooltip("Small forward push (along the look direction) in m/s.")]
     [SerializeField] private float forwardBoost = 1.5f;
 
-    [Tooltip("Nombre de sauts possibles en l'air avant de devoir se reposer (sol ou prise).")]
+    [Tooltip("Number of jumps available in the air before the player must land or grab a hold.")]
     [SerializeField] private int airJumps = 1;
 
     private int airJumpsLeft;
@@ -23,10 +25,11 @@ public class DoubleJumpItem : Item
     private void Update()
     {
         if (locomotion == null && Owner != null) locomotion = Owner.Locomotion;
-        // Au sol ou accroché : les sauts en l'air reviennent.
+        // Grounded or hanging: air jumps are refilled.
         if (locomotion != null && (locomotion.IsGrounded || locomotion.IsClimbing)) airJumpsLeft = airJumps;
     }
 
+    /// <inheritdoc />
     protected override bool OnUse(ItemUseContext ctx)
     {
         ClimbingLocomotion loco = ctx.Locomotion;
@@ -38,7 +41,7 @@ public class DoubleJumpItem : Item
             airJumpsLeft--;
         }
 
-        // On garde la vitesse horizontale, on remplace la verticale, et on pousse un peu vers le regard.
+        // Keep horizontal velocity, replace the vertical component, and add a small push along the look direction.
         Vector3 look = ctx.Head != null ? ctx.Head.forward : ctx.Direction;
         Vector3 forward = Vector3.ProjectOnPlane(look, Vector3.up).normalized;
         Vector3 v = loco.Velocity;
@@ -48,6 +51,7 @@ public class DoubleJumpItem : Item
         return true;
     }
 
+    /// <summary>In the air: "prêt" (ready) if an air jump remains, "utilisé" (used) otherwise; empty when grounded or climbing.</summary>
     public override string Status
     {
         get

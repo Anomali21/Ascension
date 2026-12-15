@@ -1,54 +1,59 @@
 using UnityEngine;
 
 /// <summary>
-/// ENDURANCE D'UNE MAIN (à mettre à côté de ClimbHand, sur LeftHandAnchor / RightHandAnchor).
-/// Si elle manque, ClimbHand l'ajoute tout seul au démarrage.
-///
-///  - Quand la main tient une prise, l'endurance BAISSE (plus vite si c'est la seule main accrochée).
-///  - Quand la main ne tient rien, elle REMONTE.
-///  - À 0 : la main lâche toute seule et ne peut plus attraper tant qu'elle n'a pas récupéré un peu.
-///  - La couleur de la main montre l'endurance : vert = pleine, jaune = moitié, rouge = vide
-///    (et elle clignote quand la main est épuisée).
-///
-/// D'autres scripts peuvent aussi la modifier : Damage() (monstre), Restore().
+/// Stamina of one hand. Put next to <see cref="ClimbHand"/> on LeftHandAnchor / RightHandAnchor;
+/// if missing, ClimbHand adds it automatically at startup.
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>While the hand holds something, stamina DRAINS (faster if it is the only attached hand).</item>
+/// <item>While the hand holds nothing, stamina RECOVERS.</item>
+/// <item>At 0 the hand lets go on its own and cannot grab again until it has recovered up to
+/// <c>regrabThreshold</c>.</item>
+/// <item>Optional built-in visual: a small sphere colored by stamina (green = full, yellow = half,
+/// red = empty, blinking when exhausted). It is not created / is removed when a <see cref="HandVisual"/>
+/// is present, which shows stamina as the hand tint instead.</item>
+/// </list>
+/// Other scripts can also modify stamina through <see cref="Damage"/> (monsters), <see cref="Restore"/>
+/// and <see cref="Refill"/>.
+/// </remarks>
 public class HandStamina : MonoBehaviour
 {
-    [Header("Endurance (1 = pleine, 0 = vide)")]
-    [Tooltip("Endurance perdue par seconde quand CETTE main est la seule accrochée.")]
-    [SerializeField] private float drainOneHand = 1f / 8f;      // ~8 s suspendu à une main
+    [Header("Stamina (1 = full, 0 = empty)")]
+    [Tooltip("Stamina lost per second when THIS hand is the only one attached.")]
+    [SerializeField] private float drainOneHand = 1f / 8f;      // ~8 s hanging from one hand
 
-    [Tooltip("Endurance perdue par seconde par main quand les DEUX mains sont accrochées.")]
-    [SerializeField] private float drainTwoHands = 1f / 20f;    // ~20 s à deux mains
+    [Tooltip("Stamina lost per second per hand when BOTH hands are attached.")]
+    [SerializeField] private float drainTwoHands = 1f / 20f;    // ~20 s with both hands
 
-    [Tooltip("Endurance regagnée par seconde quand la main ne tient rien.")]
-    [SerializeField] private float regenPerSecond = 0.25f;      // ~4 s pour tout récupérer
+    [Tooltip("Stamina regained per second when the hand holds nothing.")]
+    [SerializeField] private float regenPerSecond = 0.25f;      // ~4 s for a full recovery
 
-    [Tooltip("Une main épuisée (0) ne peut plus attraper avant d'être remontée à cette valeur.")]
+    [Tooltip("An exhausted hand (0) cannot grab again until it has recovered to this value.")]
     [SerializeField, Range(0f, 1f)] private float regrabThreshold = 0.25f;
 
-    [Header("Couleur de la main")]
-    [Tooltip("Couleur selon l'endurance : à gauche = vide, à droite = pleine.")]
+    [Header("Hand Color")]
+    [Tooltip("Color by stamina: left = empty, right = full.")]
     [SerializeField] private Gradient colorByStamina = DefaultGradient();
 
-    [Tooltip("Le rendu à colorer. Si vide, une petite sphère est créée automatiquement.")]
+    [Tooltip("The renderer to color. If empty, a small sphere is created automatically (unless a HandVisual is present).")]
     [SerializeField] private Renderer visual;
 
     [SerializeField] private float visualSize = 0.06f;
 
-    // ---- État ----
+    // ---- State ----
     private float stamina = 1f;
-    private bool exhausted;          // tombée à 0, pas encore assez récupérée
+    private bool exhausted;          // dropped to 0 and not recovered enough yet
     private ClimbHand hand;
     private MaterialPropertyBlock block;
 
-    /// <summary>Endurance actuelle entre 0 et 1.</summary>
+    /// <summary>Current stamina, between 0 and 1.</summary>
     public float Value => stamina;
 
-    /// <summary>Vrai si la main est épuisée (elle ne peut pas attraper).</summary>
+    /// <summary>True if the hand is exhausted (it cannot grab).</summary>
     public bool IsExhausted => exhausted;
 
-    /// <summary>La main peut-elle attraper quelque chose ?</summary>
+    /// <summary>Whether the hand is allowed to grab something.</summary>
     public bool CanGrab => !exhausted;
 
     private void Awake()
@@ -60,10 +65,12 @@ public class HandStamina : MonoBehaviour
     }
 
     /// <summary>
-    /// Appelé chaque frame par ClimbHand.
-    /// grabbing = la main tient une prise ; bothHands = l'autre main tient aussi ;
-    /// drainMultiplier = vient de la prise (ex : un rebord plat fatigue moins).
+    /// Updates stamina for this frame. Called every frame by <see cref="ClimbHand"/>.
     /// </summary>
+    /// <param name="dt">Frame delta time in seconds.</param>
+    /// <param name="grabbing">True if the hand is holding something (drain), otherwise it recovers.</param>
+    /// <param name="bothHands">True if the other hand is also holding (slower drain).</param>
+    /// <param name="drainMultiplier">Comes from the held hold/surface (e.g. a flat ledge is less tiring).</param>
     public void Tick(float dt, bool grabbing, bool bothHands, float drainMultiplier)
     {
         if (grabbing)
@@ -73,13 +80,15 @@ public class HandStamina : MonoBehaviour
 
         stamina = Mathf.Clamp01(stamina);
 
+        // Hysteresis: exhausted at 0, usable again only once above regrabThreshold.
         if (stamina <= 0f) exhausted = true;
         else if (exhausted && stamina >= regrabThreshold) exhausted = false;
 
         RefreshVisual();
     }
 
-    /// <summary>Retire de l'endurance (ex : coup de monstre). 0.3 = 30 %.</summary>
+    /// <summary>Removes stamina (e.g. a monster hit).</summary>
+    /// <param name="amount">Fraction of full stamina to remove (0.3 = 30 %).</param>
     public void Damage(float amount)
     {
         stamina = Mathf.Clamp01(stamina - amount);
@@ -87,7 +96,8 @@ public class HandStamina : MonoBehaviour
         RefreshVisual();
     }
 
-    /// <summary>Rend de l'endurance (soin, bonus...). 0.5 = 50 %.</summary>
+    /// <summary>Gives stamina back (healing, bonus...).</summary>
+    /// <param name="amount">Fraction of full stamina to restore (0.5 = 50 %).</param>
     public void Restore(float amount)
     {
         stamina = Mathf.Clamp01(stamina + amount);
@@ -95,11 +105,11 @@ public class HandStamina : MonoBehaviour
         RefreshVisual();
     }
 
-    /// <summary>Remet l'endurance au maximum (respawn).</summary>
+    /// <summary>Resets stamina to full (used on respawn).</summary>
     public void Refill() => Restore(1f);
 
     // ------------------------------------------------------------------
-    //  Visuel
+    //  Visual
     // ------------------------------------------------------------------
 
     /// <summary>
@@ -112,35 +122,38 @@ public class HandStamina : MonoBehaviour
         visual = null;
     }
 
+    /// <summary>Colors and scales the built-in visual according to stamina and hover state.</summary>
     private void RefreshVisual()
     {
         if (visual == null) return;
         Color c = colorByStamina.Evaluate(stamina);
-        // Épuisée : clignote entre rouge et noir.
+        // Exhausted: blink between red and black.
         if (exhausted && Mathf.Repeat(Time.time * 4f, 1f) > 0.5f) c = Color.black;
 
-        // MaterialPropertyBlock : change la couleur sans créer de copie du matériau.
-        if (block == null) block = new MaterialPropertyBlock(); // perdu si on recompile pendant le Play mode
+        // MaterialPropertyBlock: changes the color without creating a material copy.
+        if (block == null) block = new MaterialPropertyBlock(); // lost on script recompilation during Play mode
         visual.GetPropertyBlock(block);
         block.SetColor("_BaseColor", c); // URP
-        block.SetColor("_Color", c);     // Built-in / autres shaders
+        block.SetColor("_Color", c);     // Built-in / other shaders
         visual.SetPropertyBlock(block);
 
-        // La sphère grossit un peu quand une prise est à portée : on sait qu'on peut attraper.
+        // The sphere grows a little when a hold is in reach, so the player knows they can grab.
         float scale = hand != null && hand.HasHoverTarget && !hand.IsGrabbing ? 1.4f : 1f;
         visual.transform.localScale = Vector3.one * visualSize * scale;
     }
 
+    /// <summary>Creates the fallback stamina sphere as a child of the hand.</summary>
     private Renderer CreateSphere()
     {
         GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         sphere.name = "HandStaminaVisual";
-        Destroy(sphere.GetComponent<Collider>()); // juste visuel : pas de collision
+        Destroy(sphere.GetComponent<Collider>()); // visual only: no collision
         sphere.transform.SetParent(transform, false);
         sphere.transform.localScale = Vector3.one * visualSize;
         return sphere.GetComponent<Renderer>();
     }
 
+    /// <summary>Default stamina gradient: red (empty) -> yellow (half) -> green (full).</summary>
     private static Gradient DefaultGradient()
     {
         var g = new Gradient();

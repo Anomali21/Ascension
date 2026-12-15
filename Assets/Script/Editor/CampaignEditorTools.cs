@@ -5,12 +5,16 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Menu "Campagne" de l'éditeur : créer des bouts de map, la bibliothèque et la scène Campagne.
-/// Guide complet : Docs/Campagne_Bouts_De_Map.md
+/// Editor "Campagne" menu: creates map chunks, maintains the chunk library and builds the Campaign scene.
 /// </summary>
+/// <remarks>
+/// Full guide: Docs/Campagne_Bouts_De_Map.md
+/// </remarks>
 public static class CampaignEditorTools
 {
+    /// <summary>Folder where chunk prefabs are created.</summary>
     public const string ChunksFolder = "Assets/Asset/Prefab/Chunks";
+    /// <summary>Asset path of the <see cref="ChunkLibrary"/> used by the campaign generator.</summary>
     public const string LibraryPath = "Assets/Asset/Campaign/ChunkLibrary.asset";
     private const string HoldPrefabPath = "Assets/Asset/Prefab/ClimbHold_Rock.prefab";
     private const string ItemsFolder = "Assets/Asset/Prefab/Items/";
@@ -20,6 +24,9 @@ public static class CampaignEditorTools
     //  Menus
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Creates a new template chunk (wall, top platform and exit), adds it to the library and opens it in prefab mode for editing.
+    /// </summary>
     [MenuItem("Campagne/Nouveau bout de map (modèle)", priority = 0)]
     public static void NewChunk()
     {
@@ -32,23 +39,27 @@ public static class CampaignEditorTools
         var prefab = b.Save(path);
         AddToLibrary(prefab);
         Selection.activeObject = prefab;
-        AssetDatabase.OpenAsset(prefab); // ouvre le prefab pour l'éditer
+        AssetDatabase.OpenAsset(prefab); // Open the prefab so the user can edit it right away.
         Debug.Log($"[Campagne] Nouveau bout créé : {path}. Modifie-le, puis lance la scène Campagne.");
     }
 
+    /// <summary>
+    /// Generates the set of example chunks (start, easy wall, zigzag wall, left/right turns, wall with a gap,
+    /// rest area and finish), then refreshes the library.
+    /// </summary>
     [MenuItem("Campagne/Créer les bouts d'exemple", priority = 1)]
     public static void CreateExampleChunks()
     {
         EnsureFolders();
         var made = new List<GameObject>();
 
-        // Départ : un grand sol. Le joueur apparaît sur l'Entree.
+        // Start: a large floor. The player spawns on the entry point.
         var b = new ChunkBuilder("Chunk_Depart", MapChunk.ChunkType.Depart, 1, 5, 1f, 1);
         b.Box("Sol", new Vector3(0f, -0.5f, 1f), new Vector3(12f, 1f, 12f), AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Sol.mat") ?? b.Wall_);
         b.Sortie(new Vector3(0f, 0f, 2f), 0f);
         made.Add(b.Save(ChunksFolder + "/Chunk_Depart.prefab"));
 
-        // Mur facile : beaucoup de prises, un rebord à mi-hauteur.
+        // Easy wall: many holds and a ledge at mid-height.
         b = new ChunkBuilder("Chunk_Mur_Facile", MapChunk.ChunkType.Normal, 1, 2, 1f, 2);
         b.Wall(6f, 8f, 0.45f, 0.5f);
         b.Ledge(new Vector3(-1.8f, 4f, 1.2f));
@@ -56,7 +67,7 @@ public static class CampaignEditorTools
         b.Sortie(new Vector3(0f, 8f, 4f), 0f);
         made.Add(b.Save(ChunksFolder + "/Chunk_Mur_Facile.prefab"));
 
-        // Mur zigzag : plus haut, prises plus espacées.
+        // Zigzag wall: taller, with more widely spaced holds.
         b = new ChunkBuilder("Chunk_Mur_Zigzag", MapChunk.ChunkType.Normal, 2, 4, 1f, 3);
         b.Wall(7f, 10f, 0.6f, 1f);
         b.Ledge(new Vector3(2f, 3.5f, 1.2f));
@@ -65,19 +76,19 @@ public static class CampaignEditorTools
         b.Sortie(new Vector3(0f, 10f, 4f), 0f);
         made.Add(b.Save(ChunksFolder + "/Chunk_Mur_Zigzag.prefab"));
 
-        // Virages : la Sortie est tournée de 90° -> la suite de la map part sur le côté.
+        // Turns: the exit is rotated by 90 degrees, so the rest of the map continues sideways.
         foreach (int side in new[] { 1, -1 })
         {
             string n = side > 0 ? "Chunk_Virage_Droite" : "Chunk_Virage_Gauche";
             b = new ChunkBuilder(n, MapChunk.ChunkType.Normal, 1, 5, 0.6f, 4 + side);
             b.Wall(6f, 6f, 0.5f, 0.6f);
-            // Plateau large : x de -3 à +4,5 (côté du virage), z de 2,5 à 8,5.
+            // Wide platform: x from -3 to +4.5 (on the turn side), z from 2.5 to 8.5.
             b.Box("Plateau", new Vector3(side * 0.75f, 5.85f, 5.5f), new Vector3(7.5f, 0.3f, 6f), b.Ledge_);
             b.Sortie(new Vector3(side * 3f, 6f, 5.5f), side * 90f);
             made.Add(b.Save(ChunksFolder + "/" + n + ".prefab"));
         }
 
-        // Mur à trou : une zone SANS prise au milieu -> piton, barre ou double saut.
+        // Wall with a gap: a hold-free zone in the middle, to be crossed with a piton, the bar or a double jump.
         b = new ChunkBuilder("Chunk_Mur_Trou", MapChunk.ChunkType.Normal, 3, 5, 1f, 6);
         b.Wall(6f, 10f, 0.55f, 0.8f, gapFrom: 3.8f, gapTo: 6.6f);
         b.Ledge(new Vector3(0f, 3.4f, 1.2f));
@@ -86,7 +97,7 @@ public static class CampaignEditorTools
         b.Sortie(new Vector3(0f, 10f, 4f), 0f);
         made.Add(b.Save(ChunksFolder + "/Chunk_Mur_Trou.prefab"));
 
-        // Repos : checkpoint + objets.
+        // Rest area: checkpoint plus item pickups.
         b = new ChunkBuilder("Chunk_Repos", MapChunk.ChunkType.Repos, 1, 5, 1f, 7);
         b.Box("Sol", new Vector3(0f, -0.15f, 3f), new Vector3(6f, 0.3f, 3f), b.Ledge_);
         b.Checkpoint(new Vector3(0f, 0f, 2.6f));
@@ -95,7 +106,7 @@ public static class CampaignEditorTools
         b.Sortie(new Vector3(0f, 0f, 3f), 0f);
         made.Add(b.Save(ChunksFolder + "/Chunk_Repos.prefab"));
 
-        // Arrivée : checkpoint + drapeau.
+        // Finish: checkpoint plus a flag.
         b = new ChunkBuilder("Chunk_Arrivee", MapChunk.ChunkType.Arrivee, 1, 5, 1f, 8);
         b.Box("Sol", new Vector3(0f, -0.15f, 3f), new Vector3(6f, 0.3f, 4f), b.Ledge_);
         b.Checkpoint(new Vector3(0f, 0f, 2.5f));
@@ -107,6 +118,11 @@ public static class CampaignEditorTools
         Debug.Log($"[Campagne] {made.Count} bouts d'exemple créés dans {ChunksFolder}.");
     }
 
+    /// <summary>
+    /// Rebuilds the chunk library from every prefab under Assets that carries a <see cref="MapChunk"/>,
+    /// sorted by chunk type then by name.
+    /// </summary>
+    /// <returns>The updated (and saved) library asset.</returns>
     [MenuItem("Campagne/Ranger tous les bouts dans la bibliothèque", priority = 2)]
     public static ChunkLibrary RefreshLibrary()
     {
@@ -123,6 +139,7 @@ public static class CampaignEditorTools
         return lib;
     }
 
+    // Menu wrapper: asks for confirmation before overwriting an existing scene and lets the user save pending changes.
     [MenuItem("Campagne/Créer la scène Campagne", priority = 20)]
     private static void BuildCampaignSceneMenu()
     {
@@ -133,6 +150,11 @@ public static class CampaignEditorTools
         BuildCampaignScene();
     }
 
+    /// <summary>
+    /// Builds the Campaign scene: copies the player rig scene, adds a <see cref="CampaignGenerator"/> wired to the chunk library,
+    /// sets the starting items and registers the scene in the build settings.
+    /// </summary>
+    /// <remarks>Creates the example chunks first if the library is missing or empty. Does not prompt the user.</remarks>
     public static void BuildCampaignScene()
     {
         var lib = AssetDatabase.LoadAssetAtPath<ChunkLibrary>(LibraryPath);
@@ -140,27 +162,29 @@ public static class CampaignEditorTools
 
         var scene = GameScenesBuilder.CopyRigScene(GameSession.CampaignScene);
         if (!scene.IsValid()) return;
-        lib = AssetDatabase.LoadAssetAtPath<ChunkLibrary>(LibraryPath); // ouvrir une scène décharge les assets chargés avant
+        lib = AssetDatabase.LoadAssetAtPath<ChunkLibrary>(LibraryPath); // Opening a scene unloads previously loaded assets, so reload the library.
         var gen = new GameObject("CampaignGenerator").AddComponent<CampaignGenerator>();
         var so = new SerializedObject(gen);
         so.FindProperty("library").objectReferenceValue = lib;
         so.ApplyModifiedPropertiesWithoutUndo();
-        GameScenesBuilder.SetStartingItems("Marteau"); // les autres objets se ramassent dans les bouts
+        GameScenesBuilder.SetStartingItems("Marteau"); // Other items are picked up inside the chunks.
         EditorSceneManager.SaveScene(scene);
         GameScenesBuilder.UpdateBuildSettings();
         Debug.Log("[Campagne] Scène Campaign créée.");
     }
 
     // ------------------------------------------------------------------
-    //  Utilitaires
+    //  Utilities
     // ------------------------------------------------------------------
 
+    // Creates the chunk and campaign folders if they do not exist yet.
     private static void EnsureFolders()
     {
         if (!AssetDatabase.IsValidFolder(ChunksFolder)) AssetDatabase.CreateFolder("Assets/Asset/Prefab", "Chunks");
         if (!AssetDatabase.IsValidFolder("Assets/Asset/Campaign")) AssetDatabase.CreateFolder("Assets/Asset", "Campaign");
     }
 
+    // Loads the chunk library asset, creating an empty one if needed.
     private static ChunkLibrary GetOrCreateLibrary()
     {
         EnsureFolders();
@@ -173,6 +197,7 @@ public static class CampaignEditorTools
         return lib;
     }
 
+    // Appends a single chunk prefab to the library (no duplicates) and saves it.
     private static void AddToLibrary(GameObject prefab)
     {
         var lib = GetOrCreateLibrary();
@@ -183,18 +208,30 @@ public static class CampaignEditorTools
     }
 
     /// <summary>
-    /// Construit un bout de map en mémoire puis l'enregistre en prefab.
-    /// Repère : l'Entree est en (0,0,0), on regarde vers +Z, le pied du mur est à z = 1,5.
+    /// Builds a map chunk in memory, then saves it as a prefab.
     /// </summary>
+    /// <remarks>
+    /// Local frame: the entry point ("Entree") is at (0,0,0), the player faces +Z and the foot of the wall is at z = 1.5.
+    /// Hold placement is driven by a seeded <see cref="System.Random"/> so the generated chunks are reproducible.
+    /// </remarks>
     private class ChunkBuilder
     {
+        /// <summary>Z coordinate of the front face of the wall (in metres).</summary>
         public const float WallFront = 1.5f;
         private readonly GameObject root;
         private readonly MapChunk chunk;
         private readonly System.Random rng;
         private readonly GameObject holdPrefab;
+        /// <summary>Shared map materials: wall, ledge/platform, checkpoint pad and flag.</summary>
         public readonly Material Wall_, Ledge_, Pad_, Flag_;
 
+        /// <summary>Creates the chunk root with its <see cref="MapChunk"/> component and entry point.</summary>
+        /// <param name="name">Name of the root object (and of the prefab).</param>
+        /// <param name="type">Chunk type (start, normal, rest, finish).</param>
+        /// <param name="dMin">Minimum difficulty at which the chunk can appear.</param>
+        /// <param name="dMax">Maximum difficulty at which the chunk can appear.</param>
+        /// <param name="weight">Random selection weight.</param>
+        /// <param name="seed">Seed for the random hold layout.</param>
         public ChunkBuilder(string name, MapChunk.ChunkType type, int dMin, int dMax, float weight, int seed)
         {
             rng = new System.Random(seed);
@@ -218,6 +255,9 @@ public static class CampaignEditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>Creates the exit point ("Sortie") where the next chunk will be attached.</summary>
+        /// <param name="pos">Local position of the exit (must stand on this chunk's floor).</param>
+        /// <param name="yaw">Rotation around Y in degrees; 90 or -90 makes a turn.</param>
         public void Sortie(Vector3 pos, float yaw)
         {
             var t = new GameObject("Sortie").transform;
@@ -229,6 +269,13 @@ public static class CampaignEditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>Creates a cube primitive with the given local center, size and material.</summary>
+        /// <param name="name">Object name.</param>
+        /// <param name="center">Local position of the cube center.</param>
+        /// <param name="size">Local scale (dimensions in metres).</param>
+        /// <param name="mat">Material to assign, or null to keep the default.</param>
+        /// <param name="parent">Parent transform; defaults to the chunk root.</param>
+        /// <returns>The created cube.</returns>
         public GameObject Box(string name, Vector3 center, Vector3 size, Material mat, Transform parent = null)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -240,7 +287,16 @@ public static class CampaignEditorTools
             return g;
         }
 
-        /// <summary>Mur (1 m d'épaisseur, face avant à z = 1,5) + prises en zigzag. Option : un trou sans prise.</summary>
+        /// <summary>
+        /// Creates a 1 m thick wall (front face at z = 1.5) with holds laid out along a zigzag path.
+        /// Optionally leaves a hold-free gap between two heights.
+        /// </summary>
+        /// <param name="width">Wall width in metres.</param>
+        /// <param name="height">Wall height in metres.</param>
+        /// <param name="rowStep">Vertical spacing between hold rows.</param>
+        /// <param name="wander">Maximum horizontal drift of the climbing path per row.</param>
+        /// <param name="gapFrom">Lower bound of the hold-free zone (negative = no gap).</param>
+        /// <param name="gapTo">Upper bound of the hold-free zone (negative = no gap).</param>
         public void Wall(float width, float height, float rowStep, float wander, float gapFrom = -1f, float gapTo = -1f)
         {
             var wall = Box("Mur", new Vector3(0f, height / 2f, WallFront + 0.5f), new Vector3(width, height, 1f), Wall_);
@@ -249,6 +305,7 @@ public static class CampaignEditorTools
             float limit = width / 2f - 0.5f, pathX = 0f;
             for (float y = 0.9f; y < height - 0.2f; y += rowStep)
             {
+                // The path keeps drifting even inside the gap so the layout above it stays consistent.
                 pathX = Mathf.Clamp(pathX + R(-wander, wander), -limit, limit);
                 if (y > gapFrom && y < gapTo) continue;
                 Hold(new Vector3(pathX - 0.35f, y, WallFront - 0.08f), holds);
@@ -256,13 +313,20 @@ public static class CampaignEditorTools
             }
         }
 
-        /// <summary>Plateau en haut du mur, derrière lui (le joueur s'y hisse). Fournit le sol de la Sortie.</summary>
+        /// <summary>Creates the platform on top of the wall, behind it (the player hauls themselves onto it). Provides the floor under the exit.</summary>
+        /// <param name="width">Platform width (same as the wall).</param>
+        /// <param name="height">Wall height; the platform's top surface is flush with it.</param>
+        /// <param name="depth">Platform depth along Z.</param>
         public void TopPlatform(float width, float height, float depth)
             => Box("Plateau", new Vector3(0f, height - 0.15f, WallFront + 1f + depth / 2f), new Vector3(width, 0.3f, depth), Ledge_);
 
-        /// <summary>Rebord plat (beige) collé au mur : on s'y accroche pour reposer les mains.</summary>
+        /// <summary>Creates a flat (beige) ledge against the wall that the player can grab to rest their hands.</summary>
+        /// <param name="center">Local center of the ledge.</param>
         public void Ledge(Vector3 center) => Box("Rebord", center, new Vector3(2f, 0.2f, 0.6f), Ledge_);
 
+        /// <summary>Instantiates the hold prefab at the given position with a random rotation. Does nothing if the prefab is missing.</summary>
+        /// <param name="pos">Local position of the hold.</param>
+        /// <param name="parent">Parent transform (the "Prises" container).</param>
         public void Hold(Vector3 pos, Transform parent)
         {
             if (holdPrefab == null) return;
@@ -271,6 +335,8 @@ public static class CampaignEditorTools
             h.transform.localRotation = Quaternion.Euler(R(0f, 360f), R(0f, 360f), R(0f, 360f));
         }
 
+        /// <summary>Creates a checkpoint: a 2 m trigger box above the floor plus a visual pad (without collider).</summary>
+        /// <param name="floorPos">Local floor position of the checkpoint.</param>
         public void Checkpoint(Vector3 floorPos)
         {
             var g = new GameObject("Checkpoint");
@@ -290,6 +356,10 @@ public static class CampaignEditorTools
             pad.GetComponent<Renderer>().sharedMaterial = Pad_;
         }
 
+        /// <summary>Creates an <see cref="ItemPickup"/> for the item prefab "Item_<paramref name="itemName"/>".</summary>
+        /// <param name="itemName">Item name suffix (e.g. "Piton", "Jet", "DoubleSaut").</param>
+        /// <param name="pos">Local position of the pickup.</param>
+        /// <param name="amount">Number of items granted.</param>
         public void Pickup(string itemName, Vector3 pos, int amount)
         {
             var item = AssetDatabase.LoadAssetAtPath<Item>(ItemsFolder + "Item_" + itemName + ".prefab");
@@ -303,6 +373,9 @@ public static class CampaignEditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>Saves the chunk as a prefab asset and destroys the temporary scene object.</summary>
+        /// <param name="path">Asset path of the prefab.</param>
+        /// <returns>The saved prefab asset.</returns>
         public GameObject Save(string path)
         {
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
@@ -310,14 +383,16 @@ public static class CampaignEditorTools
             return prefab;
         }
 
+        // Seeded uniform random float in [min, max).
         private float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
     }
 }
 
-/// <summary>Inspector de MapChunk : aide + bouton "Vérifier ce bout".</summary>
+/// <summary>Custom inspector for <see cref="MapChunk"/>: authoring help plus "check this chunk" and "refresh library" buttons.</summary>
 [CustomEditor(typeof(MapChunk))]
 public class MapChunkEditor : Editor
 {
+    /// <inheritdoc />
     public override void OnInspectorGUI()
     {
         EditorGUILayout.HelpBox(
@@ -332,6 +407,8 @@ public class MapChunkEditor : Editor
         if (GUILayout.Button("Ranger tous les bouts dans la bibliothèque")) CampaignEditorTools.RefreshLibrary();
     }
 
+    // Validates the chunk layout and reports problems in a dialog: entry/exit present, floor under the exit and
+    // 1.5 m in front of it (where the next wall starts), exit rotated only around Y, and floor under the entry for start chunks.
     private static void Check(MapChunk c)
     {
         var problems = new List<string>();
@@ -343,6 +420,7 @@ public class MapChunkEditor : Editor
             {
                 if (!HasFloor(c, c.Sortie.position)) problems.Add("Pas de sol sous la Sortie.");
                 if (!HasFloor(c, c.Sortie.position + c.Sortie.forward * 1.4f)) problems.Add("Le sol ne va pas jusqu'à 1,5 m devant la Sortie.");
+                // Euler angles wrap around, so accept values close to either 0 or 360.
                 if (Mathf.Abs(c.Sortie.eulerAngles.x) > 0.5f && Mathf.Abs(c.Sortie.eulerAngles.x - 360f) > 0.5f
                     || Mathf.Abs(c.Sortie.eulerAngles.z) > 0.5f && Mathf.Abs(c.Sortie.eulerAngles.z - 360f) > 0.5f)
                     problems.Add("La Sortie est penchée : ne la tourner qu'autour de l'axe Y (vertical).");
@@ -355,7 +433,10 @@ public class MapChunkEditor : Editor
         else EditorUtility.DisplayDialog("Vérifier", $"{c.name} :\n- " + string.Join("\n- ", problems), "OK");
     }
 
-    /// <summary>Y a-t-il un collider solide juste sous ce point ?</summary>
+    /// <summary>Checks whether a solid (non-trigger) collider of the chunk lies just below the given point.</summary>
+    /// <param name="c">Chunk whose child colliders are tested.</param>
+    /// <param name="point">World-space point to test.</param>
+    /// <returns>True if a collider surface is within about 10 cm below the point and does not rise more than 10 cm above it.</returns>
     public static bool HasFloor(MapChunk c, Vector3 point)
     {
         Vector3 below = point - Vector3.up * 0.05f;

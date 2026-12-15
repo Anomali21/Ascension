@@ -2,31 +2,42 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Input clavier/souris + manette, basé sur l'asset InputSystem_Actions (map "Player").
-/// ZQSD/WASD = bouger, souris = regarder, Espace = sauter, Shift = sprint.
+/// Keyboard/mouse and gamepad input, based on the InputSystem_Actions asset ("Player" action map).
+/// ZQSD/WASD = move, mouse = look, Space = jump, Shift = sprint.
 /// </summary>
+/// <remarks>
+/// Implements <see cref="IPlayerInputProvider"/> for <see cref="PlayerController"/>; enabled by
+/// <see cref="PlayerModeSelector"/> in PC mode. Locks the cursor while enabled (Escape releases it,
+/// left click locks it again).
+/// </remarks>
 public class PCInputProvider : MonoBehaviour, IPlayerInputProvider
 {
     [SerializeField] private InputActionAsset actions;
-    [SerializeField] private float mouseSensitivity = 0.1f;   // degrés par pixel
-    [SerializeField] private float gamepadLookSpeed = 180f;   // degrés par seconde
+    [SerializeField] private float mouseSensitivity = 0.1f;   // degrees per pixel
+    [SerializeField] private float gamepadLookSpeed = 180f;   // degrees per second
     [SerializeField] private bool lockCursor = true;
 
     private InputActionMap map;
     private InputAction moveAction, lookAction, jumpAction, sprintAction;
 
+    /// <inheritdoc/>
     public Vector2 Move => moveAction != null ? Vector2.ClampMagnitude(moveAction.ReadValue<Vector2>(), 1f) : Vector2.zero;
+    /// <inheritdoc/>
     public bool JumpPressed => jumpAction != null && jumpAction.WasPressedThisFrame();
+    /// <inheritdoc/>
     public bool SprintHeld => sprintAction != null && sprintAction.IsPressed();
+    /// <inheritdoc/>
+    /// <remarks>Always true on PC: pitch is driven by the mouse / right stick.</remarks>
     public bool ControlsPitch => true;
 
+    /// <inheritdoc/>
     public Vector2 LookDelta
     {
         get
         {
             if (lookAction == null) return Vector2.zero;
             Vector2 raw = lookAction.ReadValue<Vector2>();
-            // La souris donne un delta en pixels, le stick une valeur -1..1 : on les traite différemment.
+            // The mouse gives a delta in pixels, the stick a -1..1 value: they are scaled differently.
             bool fromGamepad = lookAction.activeControl?.device is Gamepad;
             return fromGamepad ? raw * gamepadLookSpeed * Time.deltaTime : raw * mouseSensitivity;
         }
@@ -56,12 +67,13 @@ public class PCInputProvider : MonoBehaviour, IPlayerInputProvider
 
     private void Update()
     {
-        // Échap libère la souris, clic gauche la reverrouille.
+        // Escape releases the mouse, left click locks it again.
         if (!lockCursor || Keyboard.current == null) return;
         if (Keyboard.current.escapeKey.wasPressedThisFrame) SetCursorLocked(false);
         else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) SetCursorLocked(true);
     }
 
+    /// <summary>Locks and hides the cursor, or releases and shows it.</summary>
     private static void SetCursorLocked(bool locked)
     {
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;

@@ -1,145 +1,151 @@
 using UnityEngine;
 
 /// <summary>
-/// UNE MAIN DU JOUEUR (à mettre sur LeftHandAnchor ET sur RightHandAnchor de l'OVRCameraRig).
-///
-/// Rôle :
-///  1. Lire le "grip" : gâchette du majeur sur les manettes (Touch / Touch Pro),
-///     ou PINCEMENT pouce + index quand on joue avec les mains (hand tracking du Quest Pro).
-///  2. Chercher la prise (ClimbHold) la plus proche dans un petit rayon autour de la main.
-///  3. Quand on serre le grip près d'une prise -> la main "s'accroche" et le prévient ClimbingLocomotion.
-///  4. Quand on relâche -> la main se décroche.
-///
-/// L'idée clé : au moment où on attrape, on mémorise l'endroit EXACT de la prise où se trouvait
-/// la main (le "point d'ancrage"). Ensuite, ClimbingLocomotion déplace tout le joueur pour que
-/// la main reste collée à ce point. Si tu tires ta main vers le bas, le joueur monte !
+/// One of the player's hands. Put one on LeftHandAnchor AND one on RightHandAnchor of the OVRCameraRig.
 /// </summary>
-/// 
-/// 
-/// Les tooltip permettent d'afficher une explication lorsqu'on passe la souris sur la variable dans unity
-/// Les headers permettent d'en faire des catégoris dans unity
-/// Serialize field permets de rendre la variable visible dans unity sans qu'elle soit publique 
-/// 
+/// <remarks>
+/// <para>Responsibilities:</para>
+/// <list type="number">
+/// <item>Read the "grip": the middle-finger trigger on Touch / Touch Pro controllers,
+/// or a thumb + index PINCH when playing with bare hands (Quest Pro hand tracking).</item>
+/// <item>Find the closest hold (<see cref="ClimbHold"/>) or flat surface within a small radius around the hand.</item>
+/// <item>When the grip is squeezed near a target, the hand attaches and notifies <see cref="ClimbingLocomotion"/>.</item>
+/// <item>When the grip is released (or the hand is exhausted, or the hold disappears), the hand lets go.</item>
+/// </list>
+/// <para>
+/// Key idea: at grab time, the EXACT point of the hold where the hand was is stored (the "anchor point"),
+/// in the hold's local space. <see cref="ClimbingLocomotion"/> then moves the whole player so the hand stays
+/// on that point. Pulling the hand down therefore lifts the player up.
+/// </para>
+/// <para>
+/// Also drives item pickup (<see cref="ItemPickup"/>), per-hand stamina (<see cref="HandStamina"/>, added
+/// automatically) and the hand model (<see cref="HandVisual"/>, added automatically). A hand holding an
+/// inventory item cannot climb.
+/// </para>
+/// </remarks>
 public class ClimbHand : MonoBehaviour
 {
+    /// <summary>Which physical hand / controller this component represents.</summary>
     public enum Side { Left, Right }
 
-    [Header("Manette")]
-    [Tooltip("Quelle manette correspond à cette main.")]
+    [Header("Controller")]
+    [Tooltip("Which controller corresponds to this hand.")]
     [SerializeField] private Side side = Side.Left;
 
-    [Tooltip("Le grip doit dépasser cette valeur (0 à 1) pour attraper.")]
+    [Tooltip("The grip must exceed this value (0 to 1) to grab.")]
     [SerializeField, Range(0.1f, 1f)] private float gripPressThreshold = 0.6f;
 
-    [Tooltip("Le grip doit redescendre sous cette valeur pour lâcher. Plus bas que le seuil d'appui,\n" +
-             "pour éviter que la main lâche/rattrape en boucle quand le doigt tremble (hystérésis).")]
+    [Tooltip("The grip must drop below this value to release. Lower than the press threshold,\n" +
+             "so the hand does not release/re-grab in a loop when the finger trembles (hysteresis).")]
     [SerializeField, Range(0f, 1f)] private float gripReleaseThreshold = 0.4f;
 
-    [Header("Mains (hand tracking)")]
-    [Tooltip("Le OVRHand de cette main (prefab OVRHandPrefab / building block Hand Tracking).\n" +
-             "Cherché automatiquement dans les enfants si vide. Sans lui, on lit le pincement via OVRInput.")]
+    [Header("Hands (hand tracking)")]
+    [Tooltip("The OVRHand of this hand (OVRHandPrefab / Hand Tracking building block).\n" +
+             "Searched automatically in children if empty. Without it, the pinch is read through OVRInput.")]
     [SerializeField] private OVRHand ovrHand;
 
-    [Header("Détection des prises")]
-    [Tooltip("Rayon (en mètres) autour de la main dans lequel une prise peut être attrapée.")]
+    [Header("Hold Detection")]
+    [Tooltip("Radius (in meters) around the hand within which a hold can be grabbed.")]
     [SerializeField] private float grabRadius = 0.1f;
 
-    [Tooltip("Layers (calques) dans lesquels on cherche des prises. 'Everything' par défaut.")]
+    [Tooltip("Layers searched for holds. 'Everything' by default.")]
     [SerializeField] private LayerMask holdLayers = ~0;
 
-    [Tooltip("Si coché : en gardant le grip serré, la main attrape AUTOMATIQUEMENT la première prise\n" +
-             "qu'elle touche. Très pratique pour rattraper un rocher en plein saut !")]
+    [Tooltip("If enabled: while the grip is held, the hand AUTOMATICALLY grabs the first hold\n" +
+             "it touches. Very handy to catch a rock in mid-jump!")]
     [SerializeField] private bool autoGrabWhileHeld = true;
 
-    [Header("Retour haptique (vibration)")]
+    [Header("Haptic Feedback (vibration)")]
     [SerializeField, Range(0f, 1f)] private float hapticAmplitude = 0.4f;
     [SerializeField] private float hapticDuration = 0.08f;
 
+    /// <summary>Forces the grip as held (Inspector debug toggle, for testing without a headset).</summary>
     [Header("Debug")]
-    [Tooltip("Coche cette case en Play mode pour simuler le grip sans casque.")]
+    [Tooltip("Enable this in Play mode to simulate the grip without a headset.")]
     public bool debugGrip;
 
-    /// <summary>Grip piloté par un autre script (ex : DesktopClimbSimulator en mode PC).</summary>
+    /// <summary>Grip driven by another script (e.g. <see cref="DesktopClimbSimulator"/> in PC mode).</summary>
     [HideInInspector] public bool simulatedGrip;
 
-    /// <summary>Si vrai, la main ne peut rien attraper (ex : joueur mort).</summary>
+    /// <summary>If true, the hand cannot grab anything (e.g. the player is dead).</summary>
     [HideInInspector] public bool GrabBlocked;
 
-    [Tooltip("Le script qui déplace le joueur. Trouvé automatiquement dans les parents si vide.")]
+    [Tooltip("The script that moves the player. Found automatically in parents if empty.")]
     [SerializeField] private ClimbingLocomotion locomotion;
 
-    // Endurance de cette main (ajoutée automatiquement si elle manque).
+    // Stamina of this hand (added automatically if missing).
     private HandStamina stamina;
 
-    [Header("Surfaces plates (rebords, sols, dessus de rochers)")]
-    [Tooltip("Si coché : on peut aussi s'accrocher à n'importe quelle surface assez plate (sans ClimbHold).")]
+    [Header("Flat Surfaces (ledges, floors, rock tops)")]
+    [Tooltip("If enabled: the hand can also hang on any sufficiently flat surface (without a ClimbHold).")]
     [SerializeField] private bool allowFlatSurfaceGrab = true;
 
-    [Tooltip("Pente maximum (en degrés) pour qu'une surface compte comme 'plate'. 0 = parfaitement horizontale.")]
+    [Tooltip("Maximum slope (in degrees) for a surface to count as 'flat'. 0 = perfectly horizontal.")]
     [SerializeField, Range(0f, 89f)] private float maxFlatSurfaceAngle = 35f;
 
-    [Tooltip("Fatigue des mains sur une surface plate (1 = comme une prise, 0.35 = on s'y repose bien).")]
+    [Tooltip("Hand fatigue on a flat surface (1 = same as a hold, 0.35 = good resting spot).")]
     [SerializeField] private float flatSurfaceDrainMultiplier = 0.35f;
 
-    // ---- État de la main ----
-    private bool gripHeld;               // grip actuellement serré (avec hystérésis)
-    private bool pickupLock;             // vrai si ce grip a servi à ramasser un objet
+    // ---- Hand state ----
+    private bool gripHeld;               // grip currently squeezed (with hysteresis)
+    private bool pickupLock;             // true if this grip press was used to pick up an item
     private PlayerInventory inventory;   // used to know whether this hand holds an item
 
-    // Ce qu'on peut attraper (survolé) : une prise ClimbHold OU une surface plate.
+    // What can be grabbed (hovered): a ClimbHold OR a flat surface.
     private ClimbHold hoveredHold;
     private Collider hoveredSurface;
 
-    // Ce qu'on tient. "grabbedTransform" est l'objet qui porte le point d'ancrage
-    // (la prise, ou l'objet de la surface plate). grabbedHold est null pour une surface plate.
+    // What is held. "grabbedTransform" is the object carrying the anchor point
+    // (the hold, or the flat surface's object). grabbedHold is null for a flat surface.
     private bool isGrabbing;
     private ClimbHold grabbedHold;
     private Transform grabbedTransform;
     private float grabbedDrainMultiplier = 1f;
-    private Vector3 anchorLocal;         // point d'ancrage, exprimé DANS le repère de l'objet tenu
+    private Vector3 anchorLocal;         // anchor point, expressed in the held object's LOCAL space
 
-    // Tableau pour la détection.
+    // Preallocated buffer for overlap queries (no per-frame allocation).
     private readonly Collider[] overlapBuffer = new Collider[16];
 
-    /// <summary>Vrai si la main est accrochée (prise ou surface plate).</summary>
+    /// <summary>True if the hand is attached (to a hold or a flat surface).</summary>
     public bool IsGrabbing => isGrabbing;
 
     /// <summary>True when the inventory has an item equipped in this hand (such a hand cannot grab holds).</summary>
     public bool HoldsItem => inventory != null && inventory.ItemIn(this) != null;
 
-    /// <summary>Vrai si la dernière chose lâchée était une surface plate (pas une prise).</summary>
+    /// <summary>True if the last thing released was a flat surface (not a hold). Used for ledge mantling.</summary>
     public bool LastReleaseWasFlatSurface { get; private set; }
 
-    /// <summary>Point d'ancrage au moment du dernier lâcher.</summary>
+    /// <summary>World position of the anchor point at the moment of the last release.</summary>
     public Vector3 LastAnchorWorldPosition { get; private set; }
 
-    /// <summary>Main gauche ou droite.</summary>
+    /// <summary>Left or right hand.</summary>
     public Side HandSide => side;
 
-    /// <summary>Vrai si quelque chose est à portée de main (pas encore attrapé).</summary>
+    /// <summary>True if something is within reach (not grabbed yet).</summary>
     public bool HasHoverTarget => hoveredHold != null || hoveredSurface != null;
 
-    /// <summary>L'endurance de cette main.</summary>
+    /// <summary>The stamina component of this hand.</summary>
     public HandStamina Stamina => stamina;
 
     /// <summary>
-    /// Vrai si l'objet tenu existe toujours et est encore attrapable
-    /// (faux si la prise a été détruite / désactivée, ex : barre rappelée).
+    /// True if the held object still exists and is still grabbable
+    /// (false if the hold was destroyed / disabled, e.g. a recalled bar).
     /// </summary>
     public bool GrabTargetValid =>
         isGrabbing && grabbedTransform != null && (grabbedHold == null || grabbedHold.isActiveAndEnabled);
 
     /// <summary>
-    /// Position actuelle (dans le monde) du point d'ancrage.
-    /// On la recalcule depuis l'objet tenu : ça marche donc même s'il bouge (plateforme mobile...).
+    /// Current world position of the anchor point.
+    /// Recomputed from the held object, so it stays correct even if that object moves (moving platform...).
+    /// Falls back to the hand position when nothing is held.
     /// </summary>
     public Vector3 AnchorWorldPosition => grabbedTransform != null ? grabbedTransform.TransformPoint(anchorLocal) : transform.position;
 
     private void Awake()
     {
-        ///on va chercher le script s'il n'est pas attaché à l'objets unity
+        // Look up the locomotion script if it was not assigned in the Inspector.
         if (locomotion == null) locomotion = GetComponentInParent<ClimbingLocomotion>();
-        //erreur si le script n'est pas trouvé dans les parents
+        // Error if it cannot be found in the parents either.
         if (locomotion == null) Debug.LogError($"[ClimbHand] Aucun ClimbingLocomotion trouvé dans les parents de {name}.", this);
 
         if (ovrHand == null) ovrHand = GetComponentInChildren<OVRHand>(true);
@@ -154,7 +160,7 @@ public class ClimbHand : MonoBehaviour
 
     private void Update()
     {
-        // Arrête la vibration une fois sa durée écoulée.
+        // Stop the vibration once its duration has elapsed.
         if (hapticStopTime > 0f && Time.time >= hapticStopTime)
         {
             OVRInput.SetControllerVibration(0f, 0f, TouchController);
@@ -166,18 +172,18 @@ public class ClimbHand : MonoBehaviour
         bool justPressed = gripHeld && !wasHeld;
         bool justReleased = !gripHeld && wasHeld;
 
-        // Ramassage : grip serré près d'un objet au sol -> on le prend (et on n'attrape rien d'autre
-        // tant que le grip reste serré, sinon la main s'accrocherait aussi au sol).
+        // Pickup: grip pressed near an item on the ground -> take it, and grab nothing else while the
+        // grip stays held (otherwise the hand would also attach to the floor).
         if (!gripHeld) pickupLock = false;
         if (justPressed && !IsGrabbing && !GrabBlocked && ItemPickup.TryPickupWith(this)) { pickupLock = true; Vibrate(); }
 
-        // Pas besoin de chercher une prise si on en tient déjà une.
+        // No need to search for a hold while already holding one.
         // A hand holding an item cannot grab holds or surfaces: no hover either, so nothing is highlighted.
         if (!IsGrabbing) { if (HoldsItem) SetHovered(null, null); else FindTarget(); }
 
         if (IsGrabbing && (justReleased || stamina.IsExhausted || !GrabTargetValid))
         {
-            // On lâche : grip relâché, main épuisée, ou prise disparue.
+            // Let go: grip released, hand exhausted, or hold gone.
             Release();
         }
         else if (!IsGrabbing && HasHoverTarget && stamina.CanGrab && !GrabBlocked && !pickupLock
@@ -186,22 +192,23 @@ public class ClimbHand : MonoBehaviour
             GrabHovered();
         }
 
-        // Endurance : baisse si on tient une prise, remonte sinon.
+        // Stamina: drains while holding, recovers otherwise (slower drain when both hands hold).
         bool bothHands = locomotion != null && locomotion.GrabbingHandCount >= 2;
         stamina.Tick(Time.deltaTime, IsGrabbing, bothHands, IsGrabbing ? grabbedDrainMultiplier : 1f);
     }
 
     private void OnDisable()
     {
-        // Si la main est désactivée (manette perdue...), on lâche proprement.
+        // If the hand gets disabled (controller lost...), release cleanly.
         if (IsGrabbing) Release();
         SetHovered(null, null);
     }
 
     // ------------------------------------------------------------------
-    //  Attraper / lâcher
+    //  Grab / release
     // ------------------------------------------------------------------
 
+    /// <summary>Attaches the hand to the currently hovered hold or flat surface and notifies the locomotion.</summary>
     private void GrabHovered()
     {
         ClimbHold hold = hoveredHold;
@@ -227,16 +234,19 @@ public class ClimbHand : MonoBehaviour
         locomotion?.OnHandGrab(this);
     }
 
-    /// <summary>Lâche la prise (grip relâché, main épuisée, prise disparue...).</summary>
+    /// <summary>
+    /// Releases the current grab (grip released, hand exhausted, hold gone...) and notifies
+    /// <see cref="ClimbingLocomotion.OnHandRelease"/>. Does nothing if the hand is not grabbing.
+    /// </summary>
     public void Release()
     {
         if (!IsGrabbing) return;
 
-        // On retient ce qu'on tenait (sert à "se hisser" sur un rebord en lâchant, voir ClimbingLocomotion).
+        // Remember what was held (used to mantle onto a ledge on release, see ClimbingLocomotion).
         LastReleaseWasFlatSurface = grabbedHold == null && grabbedTransform != null;
         LastAnchorWorldPosition = AnchorWorldPosition;
 
-        if (grabbedHold != null) grabbedHold.AddGrab(-1); // "!= null" : la prise a peut-être été détruite
+        if (grabbedHold != null) grabbedHold.AddGrab(-1); // "!= null": the hold may have been destroyed
         isGrabbing = false;
         grabbedHold = null;
         grabbedTransform = null;
@@ -244,8 +254,8 @@ public class ClimbHand : MonoBehaviour
     }
 
     /// <summary>
-    /// Mémorise la position actuelle de la main comme nouveau point d'ancrage.
-    /// InverseTransformPoint convertit une position "monde" en position "locale" à l'objet tenu.
+    /// Stores the hand's current position as the new anchor point, in the held object's local space
+    /// (InverseTransformPoint converts a world position into the held object's local space).
     /// </summary>
     public void ReAnchor()
     {
@@ -254,17 +264,17 @@ public class ClimbHand : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Détection
+    //  Detection
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Cherche ce que la main peut attraper dans la sphère de rayon grabRadius.
-    /// Priorité aux vraies prises (ClimbHold) ; sinon, une surface assez plate.
+    /// Searches for something grabbable within a sphere of radius <c>grabRadius</c>.
+    /// Real holds (<see cref="ClimbHold"/>) take priority; otherwise, a sufficiently flat surface.
     /// </summary>
     private void FindTarget()
     {
         Vector3 p = transform.position;
-        // QueryTriggerInteraction.Collide = on détecte aussi les colliders en mode "Is Trigger".
+        // QueryTriggerInteraction.Collide = also detect colliders set to "Is Trigger".
         int count = Physics.OverlapSphereNonAlloc(p, grabRadius, overlapBuffer, holdLayers, QueryTriggerInteraction.Collide);
 
         ClimbHold bestHold = null;
@@ -276,7 +286,7 @@ public class ClimbHand : MonoBehaviour
         {
             Collider col = overlapBuffer[i];
 
-            // 1. Une vraie prise ? (GetComponentInParent : le collider peut être sur un enfant du rocher.)
+            // 1. A real hold? (GetComponentInParent: the collider may be on a child of the rock.)
             ClimbHold hold = col.GetComponentInParent<ClimbHold>();
             if (hold != null)
             {
@@ -286,14 +296,14 @@ public class ClimbHand : MonoBehaviour
                 continue;
             }
 
-            // 2. Sinon : une surface plate ?
+            // 2. Otherwise: a flat surface?
             if (!allowFlatSurfaceGrab || col.isTrigger) continue;
-            if (locomotion != null && col.transform.IsChildOf(locomotion.transform)) continue; // notre propre corps
-            if (col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic) continue; // objet physique qui bouge
+            if (locomotion != null && col.transform.IsChildOf(locomotion.transform)) continue; // our own body
+            if (col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic) continue; // moving physics object
 
-            // On tire un petit rayon vers le BAS juste au-dessus de la main : s'il touche le dessus de
-            // ce collider et que la surface regarde vers le haut (normale proche de Vector3.up), c'est plat.
-            // (Un plafond n'est jamais touché : le rayon partirait de l'intérieur de l'objet.)
+            // Cast a short ray DOWN from just above the hand: if it hits the top of this collider and the
+            // surface faces up (normal close to Vector3.up), it is flat.
+            // (A ceiling is never hit: the ray would start inside the object.)
             var ray = new Ray(p + Vector3.up * grabRadius, Vector3.down);
             if (col.Raycast(ray, out RaycastHit hit, grabRadius * 2f + 0.05f) && hit.normal.y >= minUp)
             {
@@ -306,13 +316,14 @@ public class ClimbHand : MonoBehaviour
         else SetHovered(null, bestSurface);
     }
 
-    /// <summary>ClosestPoint ne marche pas sur un MeshCollider non convexe : on utilise alors sa boîte englobante.</summary>
+    /// <summary>ClosestPoint does not work on a non-convex MeshCollider: its bounding box is used instead.</summary>
     private static Vector3 SafeClosestPoint(Collider col, Vector3 p)
     {
         if (col is MeshCollider mc && !mc.convex) return col.bounds.ClosestPoint(p);
         return col.ClosestPoint(p);
     }
 
+    /// <summary>Updates the hover target, keeping each hold's hover counter (highlight) in sync.</summary>
     private void SetHovered(ClimbHold hold, Collider surface)
     {
         hoveredSurface = surface;
@@ -323,16 +334,17 @@ public class ClimbHand : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Entrées Meta (OVRInput) : manettes Touch / Touch Pro ET mains (hand tracking)
+    //  Meta inputs (OVRInput): Touch / Touch Pro controllers AND hands (hand tracking)
     // ------------------------------------------------------------------
 
     private float hapticStopTime;
 
-    // LTouch/RTouch = manettes, LHand/RHand = mains suivies par les caméras du casque.
+    // LTouch/RTouch = controllers, LHand/RHand = hands tracked by the headset cameras.
     private OVRInput.Controller TouchController => side == Side.Left ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
     private OVRInput.Controller HandController  => side == Side.Left ? OVRInput.Controller.LHand  : OVRInput.Controller.RHand;
 
-    /// <summary>Renvoie vrai si le grip est considéré comme serré (avec hystérésis).</summary>
+    /// <summary>Returns true if the grip is considered held (with hysteresis).</summary>
+    /// <param name="currentlyHeld">Previous grip state, selects the release or press threshold.</param>
     private bool ReadGrip(bool currentlyHeld)
     {
         if (debugGrip || simulatedGrip) return true;
@@ -340,39 +352,39 @@ public class ClimbHand : MonoBehaviour
         float value;
         if (OVRInput.IsControllerConnected(TouchController))
         {
-            // Manette : gâchette du majeur.
+            // Controller: middle-finger (hand) trigger.
             value = OVRInput.Get(OVRInput.Axis1D.PrimaryHandTrigger, TouchController);
         }
         else if (ovrHand != null)
         {
-            // Main : si le casque perd la main de vue un instant, on garde l'état actuel
-            // (sinon le joueur lâcherait la prise et tomberait).
+            // Hand: if the headset briefly loses sight of the hand, keep the current state
+            // (otherwise the player would drop the hold and fall).
             if (!ovrHand.IsTracked) return currentlyHeld;
             value = ovrHand.GetFingerPinchStrength(OVRHand.HandFinger.Index);
         }
         else if (OVRInput.IsControllerConnected(HandController))
         {
-            // Main sans OVRHand dans la scène : OVRInput donne le pincement de l'index sur cet axe.
+            // Hand without an OVRHand in the scene: OVRInput reports the index pinch on this axis.
             value = OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, HandController);
         }
-        else return false; // rien de connecté
+        else return false; // nothing connected
 
-        // évite de relacher trop vite si le doigts tremble
+        // Hysteresis: avoids releasing too early when the finger trembles.
         return currentlyHeld ? value > gripReleaseThreshold : value > gripPressThreshold;
     }
 
+    /// <summary>Short haptic pulse on the controller (no-op with bare hands).</summary>
     private void Vibrate()
     {
-        // Pas de vibration possible avec les mains nues, seulement avec les manettes.
+        // Vibration is only possible with controllers, not bare hands.
         if (hapticAmplitude <= 0f || !OVRInput.IsControllerConnected(TouchController)) return;
         OVRInput.SetControllerVibration(1f, hapticAmplitude, TouchController);
         hapticStopTime = Time.time + hapticDuration;
     }
 
-    // Dessine la zone d'attrape dans la vue Scene (sphère jaune / verte si accrochée).
+    // Draws the grab zone in the Scene view (yellow sphere, green while grabbing).
     private void OnDrawGizmos()
     {
-        ///if is grabbing --> green else yellor
         Gizmos.color = IsGrabbing ? Color.green : Color.yellow;
         Gizmos.DrawWireSphere(transform.position, grabRadius);
     }

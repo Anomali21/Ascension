@@ -1,29 +1,35 @@
 using UnityEngine;
 
 /// <summary>
-/// LA BARRE DE MÉTAL UNE FOIS LANCÉE (créée par GrappleBarItem).
-///
-///   En vol    -> si elle touche une surface solide, elle s'y plante et devient une PRISE (ClimbHold).
-///                Si elle touche un monstre, elle lui fait mal puis revient.
-///   Plantée   -> on peut s'y accrocher.
-///   Rappelée  -> elle n'est plus attrapable, vole jusqu'au joueur et retourne dans l'inventaire.
+/// The metal bar once thrown (created by <see cref="GrappleBarItem"/>).
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item><b>Flying</b>: moves kinematically in a straight line; if it hits a solid surface it sticks into it and
+/// becomes a HOLD (<see cref="ClimbHold"/>). If it hits a monster (<see cref="IDamageable"/>), it damages it and returns.
+/// If nothing is hit within <c>maxFlightTime</c>, it returns on its own.</item>
+/// <item><b>Stuck</b>: the player can grab it.</item>
+/// <item><b>Returning</b>: no longer grabbable, flies back to the player and goes back to the inventory.</item>
+/// </list>
+/// </remarks>
 [RequireComponent(typeof(Rigidbody))]
 public class ThrownBar : MonoBehaviour
 {
+    /// <summary>Lifecycle state of a thrown bar.</summary>
     public enum State { Flying, Stuck, Returning }
 
-    [Tooltip("Profondeur (m) à laquelle la pointe s'enfonce dans le mur.")]
+    [Tooltip("Depth (m) the tip sinks into the wall.")]
     [SerializeField] private float embedDepth = 0.15f;
-    [Tooltip("Si elle n'a rien touché après ce temps (s), elle revient toute seule.")]
+    [Tooltip("If it has hit nothing after this time (s), it returns on its own.")]
     [SerializeField] private float maxFlightTime = 2f;
     [SerializeField] private float returnSpeed = 20f;
-    [Tooltip("Au retour : true = la pointe vise le joueur, false = c'est l'autre bout (le manche) qui arrive en premier.")]
+    [Tooltip("On return: true = the tip points at the player, false = the other end (the handle) arrives first.")]
     [SerializeField] private bool returnTipFirst = true;
-    [Tooltip("Vitesse à laquelle la barre se tourne vers le joueur au retour (°/s).")]
+    [Tooltip("Speed at which the bar turns toward the player while returning (°/s).")]
     [SerializeField] private float returnTurnSpeed = 720f;
     [SerializeField] private int damage = 1;
 
+    /// <summary>Current lifecycle state.</summary>
     public State CurrentState { get; private set; } = State.Flying;
 
     private Rigidbody rb;
@@ -39,10 +45,14 @@ public class ThrownBar : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         hold = GetComponent<ClimbHold>();
         colliders = GetComponentsInChildren<Collider>();
-        if (hold != null) hold.enabled = false; // pas attrapable en vol
+        if (hold != null) hold.enabled = false; // not grabbable while flying
     }
 
-    /// <summary>Lance la barre. "ignore" = colliders à ne pas toucher (le corps du joueur).</summary>
+    /// <summary>Launches the bar.</summary>
+    /// <param name="item">The owning item, notified when the bar returns.</param>
+    /// <param name="velocity">Initial velocity (direction × throw speed).</param>
+    /// <param name="barHalfLength">Half the bar length (m): distance from the pivot to the tip.</param>
+    /// <param name="ignore">Collider the bar must never touch or stick into (the player's body); may be null.</param>
     public void Launch(GrappleBarItem item, Vector3 velocity, float barHalfLength, Collider ignore)
     {
         owner = item;
@@ -51,24 +61,24 @@ public class ThrownBar : MonoBehaviour
         ignoreRoot = ignore != null ? ignore.transform : null;
         if (ignore != null) foreach (Collider c in colliders) Physics.IgnoreCollision(c, ignore);
 
-        // Vol "à la main" (kinématique) : la barre va TOUT DROIT là où on vise.
-        // (Avant, la gravité la faisait piquer vers le sol : elle ne marchait que tout près du mur.)
+        // Kinematic, script-driven flight: the bar goes STRAIGHT to where the player aims.
+        // (Previously gravity made it dive toward the ground, so it only worked very close to a wall.)
         rb.isKinematic = true;
         rb.useGravity = false;
         lastVelocity = velocity;
         transform.rotation = Quaternion.LookRotation(velocity);
-        // Le Rigidbody ne recopie le Transform qu'au prochain pas de physique : on le fait tout de suite,
-        // sinon le 1er balayage partirait de l'ancienne position (0,0,0 = dans le sol).
+        // The Rigidbody only syncs from the Transform on the next physics step: do it now,
+        // otherwise the first sweep would start from the old position ((0,0,0) = inside the floor).
         rb.position = transform.position;
         rb.rotation = transform.rotation;
     }
 
-    [Tooltip("Gravité appliquée en vol (m/s²). 0 = vol parfaitement droit.")]
+    [Tooltip("Gravity applied during flight (m/s²). 0 = perfectly straight flight.")]
     [SerializeField] private float flightGravity = 0f;
-    [Tooltip("Épaisseur de la pointe pour détecter les surfaces (m).")]
+    [Tooltip("Thickness of the tip used to detect surfaces (m).")]
     [SerializeField] private float tipRadius = 0.04f;
 
-    private Transform ignoreRoot; // le joueur : la barre ne s'y plante jamais
+    private Transform ignoreRoot; // the player: the bar never sticks into it
 
     private void FixedUpdate()
     {
@@ -81,19 +91,23 @@ public class ThrownBar : MonoBehaviour
         Vector3 dir = step.normalized;
         Vector3 tip = rb.position + dir * halfLength;
 
-        // On balaie le trajet de la pointe pendant ce pas : impossible de traverser un mur.
+        // Sweep the tip's path for this step so the bar can never tunnel through a wall.
         if (SweepTip(tip, dir, step.magnitude, out RaycastHit hit, out IDamageable target))
         {
             if (target != null) { target.TakeDamage(damage, dir * 4f); Recall(); return; }
+            // distance == 0 means the sweep started inside the collider (point is invalid): use the tip instead.
             StickAt(hit.distance > 0f ? hit.point : tip, dir);
             return;
         }
 
         rb.MovePosition(rb.position + step);
-        rb.MoveRotation(Quaternion.LookRotation(dir)); // pointe dans le sens du vol (comme un javelot)
+        rb.MoveRotation(Quaternion.LookRotation(dir)); // point along the flight direction (like a javelin)
     }
 
-    /// <summary>Premier obstacle sur le trajet : un monstre (target) ou une surface solide.</summary>
+    /// <summary>
+    /// Finds the first obstacle along the tip's path: a monster (<paramref name="target"/> set) or a solid surface.
+    /// Ignores the bar itself, the player and non-damageable triggers.
+    /// </summary>
     private bool SweepTip(Vector3 from, Vector3 dir, float distance, out RaycastHit best, out IDamageable target)
     {
         best = default;
@@ -102,11 +116,11 @@ public class ThrownBar : MonoBehaviour
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
         foreach (RaycastHit h in hits)
         {
-            if (h.collider.transform.IsChildOf(transform)) continue;                       // elle-même
-            if (ignoreRoot != null && h.collider.transform.IsChildOf(ignoreRoot)) continue; // le joueur
+            if (h.collider.transform.IsChildOf(transform)) continue;                       // the bar itself
+            if (ignoreRoot != null && h.collider.transform.IsChildOf(ignoreRoot)) continue; // the player
             IDamageable dmg = h.collider.GetComponentInParent<IDamageable>();
             if (dmg != null) { best = h; target = dmg; return true; }
-            if (h.collider.isTrigger) continue; // prises, zones... on passe à travers
+            if (h.collider.isTrigger) continue; // holds, zones...: pass through
             best = h;
             return true;
         }
@@ -119,7 +133,7 @@ public class ThrownBar : MonoBehaviour
 
         Vector3 target = owner != null ? owner.ReturnPoint : transform.position;
 
-        // La barre se tourne vers le joueur pendant qu'elle revient.
+        // The bar turns toward the player while returning.
         Vector3 toPlayer = target - transform.position;
         if (toPlayer.sqrMagnitude > 0.0001f)
         {
@@ -128,6 +142,7 @@ public class ThrownBar : MonoBehaviour
         }
 
         transform.position = Vector3.MoveTowards(transform.position, target, returnSpeed * Time.deltaTime);
+        // Arrived (within 30 cm) or orphaned: notify the item and disappear.
         if ((transform.position - target).sqrMagnitude < 0.3f * 0.3f || owner == null)
         {
             if (owner != null) owner.OnBarReturned(this);
@@ -135,6 +150,7 @@ public class ThrownBar : MonoBehaviour
         }
     }
 
+    // Fallback for physics contacts (the sweep in FixedUpdate normally catches hits first).
     private void OnCollisionEnter(Collision collision)
     {
         if (CurrentState != State.Flying) return;
@@ -146,7 +162,7 @@ public class ThrownBar : MonoBehaviour
         StickAt(contact.point, lastVelocity.normalized);
     }
 
-    // Les monstres ont un collider "trigger" : on les détecte ici.
+    // Monsters have a trigger collider: they are detected here.
     private void OnTriggerEnter(Collider other)
     {
         if (CurrentState != State.Flying) return;
@@ -156,25 +172,27 @@ public class ThrownBar : MonoBehaviour
         Recall();
     }
 
-    /// <summary>Plante la barre : la pointe entre dans la surface au point "point".</summary>
+    /// <summary>Sticks the bar so that its tip enters the surface at <paramref name="point"/>, and makes it grabbable.</summary>
+    /// <param name="point">Impact point on the surface.</param>
+    /// <param name="direction">Flight direction (the bar is aligned with it).</param>
     public void StickAt(Vector3 point, Vector3 direction)
     {
         CurrentState = State.Stuck;
         rb.isKinematic = true;
         rb.useGravity = false;
         transform.rotation = Quaternion.LookRotation(direction);
-        // Le pivot est au milieu de la barre : on recule d'une demi-longueur, moins la partie enfoncée.
+        // The pivot is at the middle of the bar: back off by half a length, minus the embedded part.
         transform.position = point - direction * (halfLength - embedDepth);
         if (hold != null) hold.enabled = true;
     }
 
-    /// <summary>Rappelle la barre : elle n'est plus une prise et revient vers le joueur.</summary>
+    /// <summary>Recalls the bar: it stops being a hold and flies back to the player. No-op if already returning.</summary>
     public void Recall()
     {
         if (CurrentState == State.Returning) return;
         CurrentState = State.Returning;
-        if (hold != null) hold.enabled = false; // les mains qui la tenaient lâchent
+        if (hold != null) hold.enabled = false; // hands holding it let go
         rb.isKinematic = true;
-        foreach (Collider c in colliders) c.enabled = false; // elle traverse tout en revenant
+        foreach (Collider c in colliders) c.enabled = false; // passes through everything on the way back
     }
 }

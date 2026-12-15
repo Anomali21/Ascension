@@ -1,24 +1,26 @@
 using UnityEngine;
 
 /// <summary>
-/// Contrat commun entre les différents modes de contrôle (PC, VR...).
-/// Le PlayerController ne lit QUE cette interface : il ne sait pas d'où vient l'input.
-/// Pour ajouter un nouveau mode (mobile, IA...), il suffit d'implémenter cette interface.
+/// Common contract between the different control modes (PC, VR...).
 /// </summary>
+/// <remarks>
+/// <see cref="PlayerController"/> reads ONLY this interface: it does not know where the input comes from.
+/// To add a new mode (mobile, AI...), simply implement this interface.
+/// </remarks>
 public interface IPlayerInputProvider
 {
-    /// <summary>Déplacement (x = gauche/droite, y = avant/arrière), entre -1 et 1.</summary>
+    /// <summary>Movement (x = left/right, y = forward/back), between -1 and 1.</summary>
     Vector2 Move { get; }
 
-    /// <summary>Rotation demandée ce frame, en degrés (x = yaw, y = pitch).</summary>
+    /// <summary>Rotation requested this frame, in degrees (x = yaw, y = pitch).</summary>
     Vector2 LookDelta { get; }
 
-    /// <summary>Vrai uniquement le frame où le saut est demandé.</summary>
+    /// <summary>True only on the frame the jump is requested.</summary>
     bool JumpPressed { get; }
 
-    /// <summary>Vrai tant que le sprint est maintenu.</summary>
+    /// <summary>True while sprint is held.</summary>
     bool SprintHeld { get; }
 
-    /// <summary>Si vrai, le pitch (haut/bas) est géré par le script (PC). En VR, c'est la tête du joueur qui le gère.</summary>
+    /// <summary>If true, pitch (up/down) is handled by script (PC). In VR, the player's real head handles it.</summary>
     bool ControlsPitch { get; }
 }

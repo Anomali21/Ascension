@@ -3,19 +3,24 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// FORMES DE PRISES (menu Escalade > Créer les formes de prises).
-/// Crée 6 formes "carrées" de prises de salle d'escalade (maillages dans Assets/Asset/Climbing/Holds/),
-/// un matériau brillant M_Hold, et les branche sur le prefab ClimbHold_Rock.
-/// Chaque prise en tire une au hasard au lancement (voir ClimbHold).
-///
-/// Repère d'une forme : tient dans un cube de 1 x 1 x 1 centré ; le DOS (Z = +0.5) se colle au mur,
-/// l'avant (Z = -0.5) regarde le joueur. Le Scale du prefab donne la taille réelle.
+/// Generates the climbing hold shapes (menu Escalade > Créer les formes de prises).
 /// </summary>
+/// <remarks>
+/// <para>Creates 6 faceted, "boxy" climbing-gym hold meshes (saved in Assets/Asset/Climbing/Holds/), a glossy
+/// emissive material M_Hold, and wires them into the ClimbHold_Rock prefab. Each hold picks one shape at random
+/// at runtime (see ClimbHold).</para>
+/// <para>Shape frame: each shape fits in a centred 1 x 1 x 1 cube; the BACK (Z = +0.5) sits against the wall and
+/// the front (Z = -0.5) faces the player. The prefab's scale gives the actual size.</para>
+/// </remarks>
 public static class HoldShapesBuilder
 {
     private const string Folder = "Assets/Asset/Climbing/Holds/";
     private const string HoldPrefab = "Assets/Asset/Prefab/ClimbHold_Rock.prefab";
 
+    /// <summary>
+    /// Creates (or updates in place) the 6 hold meshes and the M_Hold material, then assigns them to the hold prefab
+    /// (first mesh as the default MeshFilter mesh, all meshes in ClimbHold's "shapes" array).
+    /// </summary>
     [MenuItem("Escalade/Créer les formes de prises")]
     public static void Build()
     {
@@ -24,25 +29,25 @@ public static class HoldShapesBuilder
 
         var meshes = new List<Mesh>
         {
-            // Bloc : pavé qui s'affine vers l'avant.
+            // Block: a slab that tapers towards the front.
             Save("Prise_Bloc", b => b.Frustum(new Vector2(1f, 1f), new Vector2(0.7f, 0.65f), Vector2.zero, -0.5f, 0.5f)),
-            // Réglette : large et plate, avec un petit rebord en haut.
+            // Crimp: wide and flat, with a small lip at the top.
             Save("Prise_Reglette", b =>
             {
                 b.Frustum(new Vector2(1f, 0.55f), new Vector2(0.9f, 0.4f), new Vector2(0f, 0.04f), 0.1f, 0.5f, 0f, 0.15f);
                 b.Frustum(new Vector2(0.92f, 0.22f), new Vector2(0.85f, 0.16f), Vector2.zero, -0.45f, 0.1f, 0f, 0.3f);
             }),
-            // Bac : gros bloc avec une lèvre en haut (on met les doigts derrière).
+            // Jug: a large block with a lip at the top (fingers go behind it).
             Save("Prise_Bac", b =>
             {
                 b.Frustum(new Vector2(1f, 0.85f), new Vector2(0.75f, 0.55f), new Vector2(0f, -0.1f), -0.2f, 0.5f, 0f, -0.07f);
                 b.Frustum(new Vector2(0.8f, 0.22f), new Vector2(0.7f, 0.18f), Vector2.zero, -0.5f, -0.2f, 0f, 0.25f);
             }),
-            // Pincette : haute et étroite.
+            // Pinch: tall and narrow.
             Save("Prise_Pincette", b => b.Frustum(new Vector2(0.55f, 1f), new Vector2(0.38f, 0.82f), Vector2.zero, -0.5f, 0.5f)),
-            // Plat (pyramide tronquée basse, avant décalé vers le bas).
+            // Sloper: a low truncated pyramid with its front shifted downwards.
             Save("Prise_Plat", b => b.Frustum(new Vector2(1f, 1f), new Vector2(0.4f, 0.35f), new Vector2(0f, -0.2f), -0.3f, 0.5f)),
-            // Double : deux petits blocs côte à côte.
+            // Double: two small blocks side by side.
             Save("Prise_Double", b =>
             {
                 b.Frustum(new Vector2(0.48f, 0.8f), new Vector2(0.34f, 0.58f), Vector2.zero, -0.5f, 0.5f, -0.26f, 0.05f);
@@ -50,7 +55,8 @@ public static class HoldShapesBuilder
             }),
         };
 
-        // Matériau brillant (émission activée dès le départ : indispensable pour les builds Quest).
+        // Glossy material. Emission is enabled up front: this is required for Quest builds
+        // (the _EMISSION keyword must be baked into the material so the variant is included in the build).
         string matPath = Folder + "M_Hold.mat";
         var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
         if (mat == null)
@@ -65,7 +71,7 @@ public static class HoldShapesBuilder
         mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         EditorUtility.SetDirty(mat);
 
-        // Branche tout sur le prefab.
+        // Wire everything into the prefab.
         var root = PrefabUtility.LoadPrefabContents(HoldPrefab);
         try
         {
@@ -84,6 +90,8 @@ public static class HoldShapesBuilder
         Debug.Log("[Prises] " + meshes.Count + " formes créées et branchées sur " + HoldPrefab);
     }
 
+    // Builds a mesh with the given builder callback and saves it as an asset. An existing asset is refilled in place
+    // so that references to it (prefab, scenes) stay valid.
     private static Mesh Save(string name, System.Action<Builder> build)
     {
         var b = new Builder();
@@ -98,28 +106,39 @@ public static class HoldShapesBuilder
         return mesh;
     }
 
-    /// <summary>Assemble des troncs de pyramide à faces plates (look "taillé").</summary>
+    /// <summary>Assembles flat-faced truncated pyramids (frustums) into a single mesh, for a "cut stone" look.</summary>
     private class Builder
     {
         private readonly List<Vector3> v = new List<Vector3>();
         private readonly List<int> t = new List<int>();
         private readonly List<Vector2> uv = new List<Vector2>();
 
-        /// <summary>Rectangle "back" (taille) en zBack, rectangle "front" en zFront décalé de frontOffset ; le tout centré en (cx, cy).</summary>
+        /// <summary>
+        /// Adds a frustum: a "back" rectangle at <paramref name="zBack"/> and a "front" rectangle at <paramref name="zFront"/>
+        /// shifted by <paramref name="frontOffset"/>, the whole being centred on (<paramref name="cx"/>, <paramref name="cy"/>).
+        /// </summary>
+        /// <param name="back">Size (width, height) of the back rectangle.</param>
+        /// <param name="front">Size (width, height) of the front rectangle.</param>
+        /// <param name="frontOffset">XY offset of the front rectangle relative to the centre.</param>
+        /// <param name="zFront">Z of the front face (towards the player, negative).</param>
+        /// <param name="zBack">Z of the back face (towards the wall, positive).</param>
+        /// <param name="cx">X of the frustum centre.</param>
+        /// <param name="cy">Y of the frustum centre.</param>
         public void Frustum(Vector2 back, Vector2 front, Vector2 frontOffset, float zFront, float zBack, float cx = 0f, float cy = 0f)
         {
             Vector3 c = new Vector3(cx, cy, 0f);
             Vector3 B(float sx, float sy) => c + new Vector3(sx * back.x / 2f, sy * back.y / 2f, zBack);
             Vector3 F(float sx, float sy) => c + new Vector3(frontOffset.x + sx * front.x / 2f, frontOffset.y + sy * front.y / 2f, zFront);
-            // Ordre des sommets : sens horaire vu de l'extérieur (convention Unity).
-            Quad(F(-1, -1), F(-1, 1), F(1, 1), F(1, -1));   // avant
-            Quad(B(1, -1), B(1, 1), B(-1, 1), B(-1, -1));   // dos
-            Quad(B(-1, 1), B(1, 1), F(1, 1), F(-1, 1));     // haut
-            Quad(F(-1, -1), F(1, -1), B(1, -1), B(-1, -1)); // bas
-            Quad(B(-1, -1), B(-1, 1), F(-1, 1), F(-1, -1)); // gauche
-            Quad(F(1, -1), F(1, 1), B(1, 1), B(1, -1));     // droite
+            // Vertex order: clockwise when seen from outside (Unity's front-face convention).
+            Quad(F(-1, -1), F(-1, 1), F(1, 1), F(1, -1));   // front
+            Quad(B(1, -1), B(1, 1), B(-1, 1), B(-1, -1));   // back
+            Quad(B(-1, 1), B(1, 1), F(1, 1), F(-1, 1));     // top
+            Quad(F(-1, -1), F(1, -1), B(1, -1), B(-1, -1)); // bottom
+            Quad(B(-1, -1), B(-1, 1), F(-1, 1), F(-1, -1)); // left
+            Quad(F(1, -1), F(1, 1), B(1, 1), B(1, -1));     // right
         }
 
+        // Adds a quad with its own 4 vertices (no sharing between faces) and unit UVs.
         private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
             int i = v.Count;
@@ -129,6 +148,9 @@ public static class HoldShapesBuilder
             t.Add(i); t.Add(i + 2); t.Add(i + 3);
         }
 
+        /// <summary>Clears <paramref name="m"/> and fills it with the accumulated geometry, then recomputes normals, tangents and bounds.</summary>
+        /// <param name="m">Target mesh (new or existing asset).</param>
+        /// <param name="name">Mesh name.</param>
         public void Fill(Mesh m, string name)
         {
             m.Clear();
@@ -136,7 +158,7 @@ public static class HoldShapesBuilder
             m.SetVertices(v);
             m.SetTriangles(t, 0);
             m.SetUVs(0, uv);
-            m.RecalculateNormals(); // sommets séparés par face -> facettes nettes
+            m.RecalculateNormals(); // Vertices are split per face, so normals give crisp facets.
             m.RecalculateTangents();
             m.RecalculateBounds();
         }

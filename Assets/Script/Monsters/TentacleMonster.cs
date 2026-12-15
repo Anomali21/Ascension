@@ -1,54 +1,59 @@
 using UnityEngine;
 
 /// <summary>
-/// MONSTRE À TENTACULES : il rampe sur les murs, le sol et les plafonds pour suivre le joueur,
-/// en accrochant ses tentacules aux surfaces. Quand il est assez près, il fouette avec une tentacule
-/// vers la main (ou la tête) la plus proche :
-///   - la main touchée perd beaucoup d'endurance (la tête : les deux mains) ;
-///   - si une main tombe à 0 à cause de lui, le joueur MEURT ("Lethal Hits", coché par défaut).
-///
-/// Comment il "colle" aux murs : à chaque image, il lance des rayons tout autour de lui pour trouver
-/// la surface la plus proche. Il avance dans le plan de cette surface (vers le joueur) et reste à
-/// "hoverHeight" au-dessus. Dans un coin, la surface la plus proche change : il passe sur l'autre mur.
-/// S'il n'y a plus aucune surface à portée, il tombe.
-///
-/// Visuel : le corps est un enfant quelconque (sphère, ton modèle Blender...). Les tentacules sont
-/// dessinées avec des LineRenderer (courbes), donc pas besoin de modèle pour elles.
+/// Tentacle monster: crawls over walls, floors and ceilings to follow the player, anchoring its
+/// tentacles to the surfaces. When close enough, it whips a tentacle at the nearest hand (or the head):
+/// <list type="bullet">
+///   <item>the hit hand loses a lot of stamina (a head hit affects both hands);</item>
+///   <item>if a hand drops to 0 because of it, the player DIES ("Lethal Hits", enabled by default).</item>
+/// </list>
 /// </summary>
+/// <remarks>
+/// <para>
+/// How it "sticks" to walls: every frame it casts rays in 26 directions around itself to find the closest
+/// surface. It moves within the plane of that surface (towards the player) and stays <c>hoverHeight</c> above it.
+/// In a corner the closest surface changes, so it transfers onto the other wall.
+/// If no surface is within <c>surfaceSearch</c> range, it falls.
+/// </para>
+/// <para>
+/// Visuals: the body is any child object (sphere, Blender model...). Tentacles are drawn procedurally
+/// with <see cref="LineRenderer"/>s (Bezier curves), so they need no model.
+/// </para>
+/// </remarks>
 public class TentacleMonster : Monster
 {
-    [Header("Déplacement")]
+    [Header("Movement")]
     [SerializeField] private float moveSpeed = 1.6f;
-    [Tooltip("Distance de recherche des surfaces autour de lui.")]
+    [Tooltip("Search distance for surfaces around it.")]
     [SerializeField] private float surfaceSearch = 2f;
-    [Tooltip("Hauteur du corps au-dessus de la surface.")]
+    [Tooltip("Height of the body above the surface.")]
     [SerializeField] private float hoverHeight = 0.35f;
     [SerializeField] private float gravity = -9.81f;
 
-    [Header("Tentacules")]
+    [Header("Tentacles")]
     [SerializeField] private int tentacleCount = 6;
-    [Tooltip("Longueur max d'une tentacule (m).")]
+    [Tooltip("Maximum length of a tentacle (m).")]
     [SerializeField] private float tentacleReach = 1.3f;
-    [Tooltip("Durée d'un 'pas' de tentacule (s).")]
+    [Tooltip("Duration of a tentacle 'step' (s).")]
     [SerializeField] private float stepDuration = 0.18f;
     [SerializeField] private float tentacleWidth = 0.07f;
     [SerializeField] private Material tentacleMaterial;
     [SerializeField] private Color tentacleColor = new Color(0.12f, 0.03f, 0.1f);
 
-    [Header("Attaque")]
-    [Tooltip("Distance à laquelle il fouette (depuis le corps).")]
+    [Header("Attack")]
+    [Tooltip("Distance (from the body) at which it whips.")]
     [SerializeField] private float attackRange = 1.9f;
     [SerializeField] private float attackCooldown = 1.6f;
-    [Tooltip("Temps que met la tentacule pour atteindre sa cible.")]
+    [Tooltip("Time the tentacle takes to reach its target.")]
     [SerializeField] private float whipDuration = 0.25f;
-    [Tooltip("Distance tentacule-cible qui compte comme un coup.")]
+    [Tooltip("Tentacle-to-target distance that counts as a hit.")]
     [SerializeField] private float whipHitRadius = 0.3f;
 
-    // ---- État ----
-    private Vector3 surfaceNormal = Vector3.up;
+    // ---- State ----
+    private Vector3 surfaceNormal = Vector3.up; // smoothed normal of the surface it is crawling on
     private bool onSurface;
 
-    /// <summary>Vrai s'il est collé à une surface (faux s'il tombe).</summary>
+    /// <summary>True while it is stuck to a surface (false while falling).</summary>
     public bool IsOnSurface => onSurface;
     private Vector3 fallVelocity;
     private Vector3 moveDir;
@@ -56,41 +61,45 @@ public class TentacleMonster : Monster
     private Tentacle[] tentacles;
     private Collider[] ownColliders;
 
-    // Directions de recherche des surfaces (26 directions autour d'un cube).
+    // Surface search directions (the 26 directions towards a cube's faces, edges and corners).
     private static Vector3[] searchDirs;
 
     // ------------------------------------------------------------------
-    //  Une tentacule
+    //  A single tentacle
     // ------------------------------------------------------------------
 
+    /// <summary>Runtime state of one tentacle (stepping, anchoring and whipping).</summary>
     private class Tentacle
     {
         public LineRenderer line;
-        public Vector3 restDir;        // direction de repos, dans le repère du corps
-        public Vector3 tip;            // position actuelle du bout
-        public Vector3 anchor;         // point accroché sur la surface
+        public Vector3 restDir;        // rest direction, in the body's local space
+        public Vector3 tip;            // current tip position (world)
+        public Vector3 anchor;         // point gripped on the surface (world)
         public bool anchored;
-        public Vector3 stepFrom, stepTo;
-        public float stepT = 1f;       // 1 = pas terminé
-        public float phase;            // pour l'ondulation
+        public Vector3 stepFrom, stepTo; // step start/end; stepFrom is also reused as the whip start point
+        public float stepT = 1f;       // step progress, 1 = step finished
+        public float phase;            // for the wave motion
         public bool whipping;
-        public float whipT;
+        public float whipT;            // 0..1 = strike, 1..2 = retract
         public Transform whipTarget;
-        public bool whipHit;
+        public bool whipHit;           // already hit during this whip
         public bool Stepping => stepT < 1f;
     }
 
     // ------------------------------------------------------------------
 
+    /// <summary>Forces lethal hits, builds the tentacles and caches colliders/search directions.</summary>
     protected override void Awake()
     {
-        lethalHits = true;            // valeur par défaut pour ce monstre (modifiable dans l'Inspector)
-        CreateTentacles();            // avant base.Awake : les tentacules clignotent aussi quand il est touché
+        // Default for this monster. NOTE: assigned in Awake, so it overrides the Inspector value.
+        lethalHits = true;
+        CreateTentacles();            // before base.Awake, so the tentacles also flash when it is hit
         base.Awake();
         ownColliders = GetComponentsInChildren<Collider>();
         if (searchDirs == null) BuildSearchDirs();
     }
 
+    /// <summary>Anchors each tentacle on the surrounding surfaces at start.</summary>
     protected override void Start()
     {
         base.Start();
@@ -98,9 +107,10 @@ public class TentacleMonster : Monster
         foreach (Tentacle t in tentacles) { t.tip = transform.position; PickAnchor(t); t.tip = t.anchored ? t.anchor : t.tip; }
     }
 
+    /// <summary>Crawls, animates the tentacles, attacks if possible and redraws the tentacles.</summary>
     protected override void Update()
     {
-        base.Update(); // poussée reçue + clignotement
+        base.Update(); // received knockback + hit flash
         if (IsDead) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
@@ -112,7 +122,7 @@ public class TentacleMonster : Monster
     }
 
     // ------------------------------------------------------------------
-    //  Déplacement collé aux surfaces
+    //  Surface-bound movement
     // ------------------------------------------------------------------
 
     private void Move(float dt)
@@ -120,7 +130,7 @@ public class TentacleMonster : Monster
         bool found = FindSurface(out Vector3 point, out Vector3 normal);
         if (!found)
         {
-            // Aucune surface : il tombe.
+            // No surface: it falls (no collision or zone clamp while falling).
             onSurface = false;
             fallVelocity.y += gravity * dt;
             transform.position += fallVelocity * dt;
@@ -131,17 +141,17 @@ public class TentacleMonster : Monster
         fallVelocity = Vector3.zero;
         surfaceNormal = Vector3.Slerp(surfaceNormal, normal, 10f * dt).normalized;
 
-        // Avance vers le joueur, dans le plan de la surface.
+        // Move towards the player, within the plane of the surface.
         Vector3 desired = Vector3.zero;
         if (PlayerHead != null)
         {
             Vector3 toPlayer = ChaseTarget() - transform.position;
-            // HasTarget : il voit le joueur (portée de vue, ligne de vue, même zone : voir Monster).
+            // HasTarget: it sees the player (view range, line of sight, same zone: see Monster).
             if (HasTarget && toPlayer.magnitude > attackRange * 0.6f)
             {
                 Vector3 along = Vector3.ProjectOnPlane(toPlayer, surfaceNormal);
-                // Bloqué : le joueur est "devant" notre surface (ex : on est sur le mur, il est au sol devant).
-                // On longe la surface vers le haut ou le bas (selon où il est) pour rejoindre une autre surface.
+                // Stuck: the player is "in front of" our surface (e.g. we are on the wall, they stand on the floor in front).
+                // Crawl up or down the surface (depending on where they are) to reach another surface.
                 if (along.magnitude < 0.4f && toPlayer.magnitude > attackRange)
                     along = Vector3.ProjectOnPlane(toPlayer.y < 0f ? Vector3.down : Vector3.up, surfaceNormal);
                 desired = along.normalized;
@@ -150,12 +160,12 @@ public class TentacleMonster : Monster
         moveDir = Vector3.Lerp(moveDir, desired, 4f * dt);
         Vector3 pos = transform.position + moveDir * moveSpeed * dt;
 
-        // Reste à hoverHeight au-dessus de la surface (correction douce).
+        // Stay hoverHeight above the surface (smooth correction).
         float height = Vector3.Dot(pos - point, normal);
         pos += normal * (hoverHeight - height) * Mathf.Clamp01(12f * dt);
-        transform.position = ClampToZone(pos); // ne sort pas de sa zone
+        transform.position = ClampToZone(pos); // never leaves its zone
 
-        // Orientation : le "haut" du monstre = la normale de la surface, il regarde là où il va (ou le joueur).
+        // Orientation: the monster's "up" is the surface normal; it faces where it is going (or the player).
         Vector3 look = moveDir.sqrMagnitude > 0.01f ? moveDir
                      : PlayerHead != null ? Vector3.ProjectOnPlane(PlayerHead.position - pos, surfaceNormal) : transform.forward;
         if (look.sqrMagnitude > 0.0001f)
@@ -163,13 +173,13 @@ public class TentacleMonster : Monster
     }
 
     /// <summary>
-    /// Où aller ? Si le joueur est accroché, on vise la main accrochée la plus proche : elle est SUR le mur,
-    /// donc le chemin passe par le mur (viser la tête, qui flotte devant le mur, le ferait attendre en dessous).
-    /// Sinon, on vise ses pieds (le sol sur lequel il se tient).
+    /// Where to go? If the player is climbing, aim for the closest gripping hand: it is ON the wall,
+    /// so the path goes over the wall (aiming for the head, which floats in front of the wall, would leave
+    /// the monster waiting underneath). Otherwise, aim for the player's feet (the floor they stand on).
     /// </summary>
     private Vector3 ChaseTarget()
     {
-        // Pieds = sous la tête (en VR, le joueur peut s'être déplacé dans sa pièce par rapport au rig).
+        // Feet = below the head (in VR the player may have walked around their room relative to the rig).
         Vector3 target = Player != null
             ? new Vector3(PlayerHead.position.x, Player.transform.position.y + 0.3f, PlayerHead.position.z)
             : PlayerHead.position;
@@ -186,7 +196,8 @@ public class TentacleMonster : Monster
         return target;
     }
 
-    /// <summary>Cherche la surface solide la plus proche autour du corps.</summary>
+    /// <summary>Finds the closest solid surface around the body.</summary>
+    /// <returns>True if a surface was found within <c>surfaceSearch</c>; <paramref name="point"/> and <paramref name="normal"/> describe it.</returns>
     private bool FindSurface(out Vector3 point, out Vector3 normal)
     {
         point = transform.position; normal = Vector3.up;
@@ -200,7 +211,7 @@ public class TentacleMonster : Monster
         return found;
     }
 
-    /// <summary>Raycast qui ignore le monstre lui-même, le joueur et les triggers.</summary>
+    /// <summary>Raycast returning the closest hit, ignoring the monster itself, the player, other monsters and triggers.</summary>
     private bool RaycastWorld(Vector3 origin, Vector3 dir, float length, out RaycastHit result)
     {
         result = default;
@@ -219,12 +230,12 @@ public class TentacleMonster : Monster
     }
 
     // ------------------------------------------------------------------
-    //  Tentacules : pas, ondulation, fouet
+    //  Tentacles: stepping, wave motion, whip
     // ------------------------------------------------------------------
 
     private void UpdateTentacles(float dt)
     {
-        // Pas alternés comme des pattes : une tentacule sur deux à la fois.
+        // Alternating steps like legs: at most half of the tentacles step at the same time.
         int stepping = 0;
         foreach (Tentacle t in tentacles) if (t.Stepping) stepping++;
 
@@ -238,12 +249,13 @@ public class TentacleMonster : Monster
             if (t.Stepping)
             {
                 t.stepT = Mathf.Min(1f, t.stepT + dt / stepDuration);
-                // Le bout se soulève en faisant un arc pendant le pas.
+                // The tip lifts off in an arc during the step.
                 Vector3 p = Vector3.Lerp(t.stepFrom, t.stepTo, t.stepT);
                 t.tip = p + surfaceNormal * Mathf.Sin(t.stepT * Mathf.PI) * 0.25f;
                 continue;
             }
 
+            // Re-anchor once the grip point is out of reach (or the tentacle is free).
             bool tooFar = !t.anchored || (t.anchor - transform.position).magnitude > tentacleReach;
             if (tooFar && stepping < Mathf.Max(1, tentacles.Length / 2))
             {
@@ -260,19 +272,19 @@ public class TentacleMonster : Monster
             if (t.anchored) t.tip = t.anchor;
             else
             {
-                // Pas de surface : la tentacule pend et ondule.
+                // No surface: the tentacle hangs down and wriggles.
                 Vector3 rest = transform.TransformDirection(t.restDir) * tentacleReach * 0.6f + Vector3.down * 0.4f;
                 t.tip = Vector3.Lerp(t.tip, transform.position + rest + Random.insideUnitSphere * 0.03f, 5f * dt);
             }
         }
     }
 
-    /// <summary>Choisit un nouveau point d'accroche devant / autour du corps, sur une surface.</summary>
+    /// <summary>Chooses a new anchor point on a surface, ahead of / around the body. Sets <c>anchored</c> to false if none is found.</summary>
     private void PickAnchor(Tentacle t)
     {
         Vector3 rest = transform.TransformDirection(t.restDir);
-        // Accroche loin du corps : on part d'un point écarté (vers l'extérieur + sens de la marche)
-        // et on vise la surface en dessous. Les tentacules sont ainsi bien étirées.
+        // Anchor far from the body: start from an offset point (outwards + in the walking direction)
+        // and aim at the surface below it. This keeps the tentacles nicely stretched.
         Vector3 outward = Vector3.ProjectOnPlane(rest + moveDir * 0.5f, surfaceNormal);
         Vector3 origin = transform.position + outward.normalized * tentacleReach * 0.55f;
         if (outward.sqrMagnitude > 0.01f
@@ -283,7 +295,7 @@ public class TentacleMonster : Monster
             t.anchored = true;
             return;
         }
-        // Sinon (mur juste à côté...) : vers l'extérieur + vers la surface + un peu dans le sens de la marche.
+        // Otherwise (e.g. a wall right next to it): cast outwards + towards the surface + slightly in the walking direction.
         Vector3 dir = (rest * 0.8f - surfaceNormal * 0.9f + moveDir * 0.6f).normalized;
         if (RaycastWorld(transform.position, dir, tentacleReach * 1.2f, out RaycastHit hit))
         {
@@ -298,7 +310,7 @@ public class TentacleMonster : Monster
         if (Player == null || PlayerHead == null || !HasTarget || Time.time < nextAttackTime) return;
         if (Player.GetComponent<PlayerHealth>() is PlayerHealth hp && hp.IsDead) return;
 
-        // Cible = la main ou la tête la plus proche.
+        // Target = the closest hand or the head.
         Transform target = PlayerHead;
         float best = Vector3.Distance(transform.position, PlayerHead.position);
         foreach (ClimbHand h in Player.GetComponentsInChildren<ClimbHand>())
@@ -308,7 +320,7 @@ public class TentacleMonster : Monster
         }
         if (best > attackRange) return;
 
-        // La tentacule la plus proche de la cible fouette.
+        // The tentacle closest to the target performs the whip.
         Tentacle whip = null;
         float bestT = float.MaxValue;
         foreach (Tentacle t in tentacles)
@@ -333,19 +345,19 @@ public class TentacleMonster : Monster
 
         if (t.whipT <= 1f)
         {
-            // Aller : le bout fonce vers la cible (qui peut bouger).
-            float k = t.whipT * t.whipT; // accélère
+            // Strike: the tip shoots towards the (possibly moving) target.
+            float k = t.whipT * t.whipT; // accelerating
             t.tip = Vector3.Lerp(t.stepFrom, t.whipTarget.position, k);
             if (!t.whipHit && (t.tip - t.whipTarget.position).magnitude < whipHitRadius)
             {
                 t.whipHit = true;
                 ClimbHand hand = t.whipTarget.GetComponent<ClimbHand>();
-                HitPlayer(t.whipTarget.position - transform.position, hand); // hand null = la tête
+                HitPlayer(t.whipTarget.position - transform.position, hand); // hand == null means the head was hit
             }
         }
         else if (t.whipT <= 2f)
         {
-            // Retour vers le corps, puis la tentacule se raccroche normalement.
+            // Retract towards the body; afterwards the tentacle re-anchors normally.
             t.tip = Vector3.Lerp(t.tip, transform.position, 10f * dt);
         }
         else
@@ -356,7 +368,7 @@ public class TentacleMonster : Monster
     }
 
     // ------------------------------------------------------------------
-    //  Dessin des tentacules (courbes)
+    //  Tentacle rendering (curves)
     // ------------------------------------------------------------------
 
     private const int Segments = 14;
@@ -367,16 +379,16 @@ public class TentacleMonster : Monster
         {
             Vector3 root = transform.position + transform.TransformDirection(t.restDir) * 0.15f;
             Vector3 toTip = t.tip - root;
-            // Point de contrôle : la tentacule fait une bosse vers le haut (loin de la surface).
+            // Control point: the tentacle arches upwards (away from the surface).
             Vector3 ctrl = root + toTip * 0.5f + surfaceNormal * (0.15f + toTip.magnitude * 0.3f);
             Vector3 side = Vector3.Cross(toTip, surfaceNormal).normalized;
 
             for (int i = 0; i < Segments; i++)
             {
                 float s = i / (Segments - 1f);
-                // Courbe de Bézier (racine -> contrôle -> bout).
+                // Quadratic Bezier curve (root -> control -> tip).
                 Vector3 p = (1 - s) * (1 - s) * root + 2 * (1 - s) * s * ctrl + s * s * t.tip;
-                // Ondulation, plus forte au milieu, nulle aux extrémités.
+                // Wave motion, strongest in the middle, zero at both ends.
                 p += side * Mathf.Sin(t.phase * 3f + s * 7f) * 0.05f * Mathf.Sin(s * Mathf.PI);
                 t.line.SetPosition(i, p);
             }
@@ -385,7 +397,8 @@ public class TentacleMonster : Monster
 
     private void CreateTentacles()
     {
-        // Supprime d'anciennes tentacules enregistrées dans le prefab (sinon elles restent figées).
+        // Remove old tentacles saved in the prefab (otherwise they stay frozen in place).
+        // They are deactivated first so base.Awake does not pick up their renderers for the hit flash.
         foreach (LineRenderer old in GetComponentsInChildren<LineRenderer>(true))
             if (old.name.StartsWith("Tentacule_")) { old.gameObject.SetActive(false); Destroy(old.gameObject); }
 
@@ -395,7 +408,7 @@ public class TentacleMonster : Monster
         {
             mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             mat.SetColor("_BaseColor", tentacleColor);
-            mat.SetFloat("_Smoothness", 0.7f); // aspect visqueux
+            mat.SetFloat("_Smoothness", 0.7f); // slimy look
         }
 
         for (int i = 0; i < tentacleCount; i++)
@@ -412,6 +425,7 @@ public class TentacleMonster : Monster
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.widthCurve = new AnimationCurve(new Keyframe(0f, tentacleWidth), new Keyframe(1f, tentacleWidth * 0.15f));
 
+            // Rest directions evenly spread around the body in its local horizontal plane.
             float a = i * Mathf.PI * 2f / tentacleCount;
             tentacles[i] = new Tentacle
             {

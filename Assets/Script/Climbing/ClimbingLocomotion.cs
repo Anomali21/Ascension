@@ -1,139 +1,148 @@
 using UnityEngine;
 
-///TOut ce qui est rapport avec le mouvement du joueurs, 
+// Everything related to player movement (climbing, swinging, falling, walking, mantling, respawn).
 
 
 /// <summary>
-/// DÉPLACEMENT DU JOUEUR EN ESCALADE (à mettre sur la racine du rig VR, ex : "OVRCameraRig").
-///
-/// Le joueur a 2 états :
-///
-///  1. ACCROCHÉ (au moins une main tient une prise)
-///     -> On déplace tout le rig pour que la main reste collée à son point d'ancrage.
-///        Main tirée vers le bas = corps qui monte. Pas de gravité.
-///     -> Pendant ce temps on mesure la vitesse du corps (moyenne des dernières frames).
-///
-///  2. LIBRE (aucune main accrochée)
-///     -> Gravité + la vitesse gardée au moment du lâcher = le MOMENTUM.
-///        Tire fort vers le bas puis lâche : tu es projeté vers le haut,
-///        et tu peux rattraper un autre rocher en vol.
-///     -> Au sol : on peut marcher avec le stick gauche.
-///
-/// Le CharacterController (capsule) gère les collisions avec le sol et les murs.
+/// Player locomotion for climbing. Put on the root of the VR rig (e.g. "OVRCameraRig").
 /// </summary>
+/// <remarks>
+/// <para>The player has two states:</para>
+/// <list type="number">
+/// <item><b>Attached</b> (at least one hand holds something): the whole rig is moved so the active hand
+/// stays on its anchor point. Pulling the hand down lifts the body; no gravity is applied directly.
+/// A spring-pendulum ("swing") adds a small elastic offset when catching a hold while moving.
+/// Meanwhile the body velocity is measured (average over the last frames).</item>
+/// <item><b>Free</b> (no hand attached): gravity plus the velocity kept at release = MOMENTUM.
+/// Pull hard downwards then let go: the player is thrown upwards and can catch another rock mid-air.
+/// On the ground the player can walk with the left stick (or the keyboard in PC mode).</item>
+/// </list>
+/// <para>
+/// The <see cref="CharacterController"/> (capsule) handles collisions with floors and walls; the capsule
+/// follows the headset position and height every frame. Hands (<see cref="ClimbHand"/>) report grabs and
+/// releases through <see cref="OnHandGrab"/> / <see cref="OnHandRelease"/>. Checkpoints set the respawn point.
+/// </para>
+/// </remarks>
 [RequireComponent(typeof(CharacterController))]
 public class ClimbingLocomotion : MonoBehaviour
 {
-    [Header("Références")]
-    [Tooltip("La caméra / tête du joueur (CenterEyeAnchor sur l'OVRCameraRig).")]
+    [Header("References")]
+    [Tooltip("The player's camera / head (CenterEyeAnchor on the OVRCameraRig).")]
     [SerializeField] private Transform head;
 
     [Header("Momentum")]
-    [Tooltip("Multiplie la vitesse au moment du lâcher. 1 = réaliste, >1 = plus 'jeu vidéo'.")]
+    [Tooltip("Multiplies the velocity at release. 1 = realistic, >1 = more 'arcade'.")]
     [SerializeField] private float launchMultiplier = 1.5f;
 
-    [Tooltip("Vitesse maximum (m/s) qu'un lancer peut donner. Évite d'être envoyé dans l'espace.")]
+    [Tooltip("Maximum speed (m/s) a throw can give. Prevents being launched into space.")]
     [SerializeField] private float maxLaunchSpeed = 5f;
 
-    [Tooltip("Nombre de frames utilisées pour calculer la vitesse moyenne. Plus = plus lisse, moins réactif.")]
+    [Tooltip("Number of frames used to compute the average velocity. More = smoother, less responsive.")]
     [SerializeField, Range(1, 20)] private int velocitySamples = 6;
 
-    [Header("Physique en l'air")]
+    [Header("Air Physics")]
     [SerializeField] private float gravity = -9.81f;
-    [Tooltip("Vitesse de chute maximum (m/s).")]
+    [Tooltip("Maximum fall speed (m/s).")]
     [SerializeField] private float maxFallSpeed = 30f;
-    [Tooltip("Freinage horizontal au sol (plus grand = s'arrête plus vite après un atterrissage).")]
+    [Tooltip("Horizontal braking on the ground (higher = stops faster after landing).")]
     [SerializeField] private float groundFriction = 8f;
 
-    [Header("Balancier (quand on attrape une prise en mouvement)")]
-    [Tooltip("Longueur de la 'corde' virtuelle entre la prise et le corps (m). Plus long = balancement plus lent.")]
+    [Header("Swing (when catching a hold while moving)")]
+    [Tooltip("Length of the virtual 'rope' between the hold and the body (m). Longer = slower swing.")]
     [SerializeField] private float ropeLength = 0.8f;
-    [Tooltip("Raideur du bras. Grand = on s'arrête presque net en vertical, petit = gros rebond élastique.")]
+    [Tooltip("Arm stiffness. High = almost dead stop vertically, low = big elastic bounce.")]
     [SerializeField] private float ropeStiffness = 150f;
-    [Tooltip("Amortit le rebond dans l'axe du bras (évite l'effet yo-yo).")]
+    [Tooltip("Damps the bounce along the arm axis (prevents a yo-yo effect).")]
     [SerializeField] private float ropeDamping = 12f;
-    [Tooltip("Frottement général : plus grand = le balancement s'arrête plus vite.")]
+    [Tooltip("Overall friction: higher = the swing dies out faster.")]
     [SerializeField] private float swingDamping = 1.5f;
 
-    [Header("Se hisser sur un rebord")]
-    [Tooltip("Lâcher le dessus d'une surface plate avec la tête au-dessus = monter dessus.")]
+    [Header("Ledge Mantling")]
+    [Tooltip("Releasing the top of a flat surface with the head above it = climbing onto it.")]
     [SerializeField] private bool enableMantle = true;
-    [Tooltip("De combien la tête doit dépasser la main (m) pour pouvoir se hisser.")]
+    [Tooltip("How far (m) the head must be above the hand to be able to mantle.")]
     [SerializeField] private float mantleHeadClearance = 0.25f;
-    [Tooltip("Distance (m) à laquelle on est posé sur la surface, après le point où était la main.")]
+    [Tooltip("Distance (m) past the hand's position at which the player is placed on the surface.")]
     [SerializeField] private float mantleForward = 0.4f;
 
-    [Header("Marche au sol (stick gauche)")]
+    [Header("Ground Walking (left stick)")]
     [SerializeField] private bool enableStickWalk = true;
     [SerializeField] private float walkSpeed = 2f;
 
-    [Header("Sécurité")]
-    [Tooltip("Si le joueur tombe sous cette hauteur, il est replacé à sa position de départ.")]
+    [Header("Safety")]
+    [Tooltip("If the player falls below this height, they are moved back to their respawn position.")]
     [SerializeField] private float respawnBelowY = -20f;
 
-    [Tooltip("Checkpoints : si le joueur RETOMBE AU SOL plus de X mètres sous son dernier checkpoint,\n" +
-             "il y est replacé (évite de tout regrimper après une grosse chute).")]
+    [Tooltip("Checkpoints: if the player LANDS ON THE GROUND more than X meters below their last checkpoint,\n" +
+             "they are moved back to it (avoids re-climbing everything after a big fall).")]
     [SerializeField] private float respawnFallDistance = 8f;
 
-    // ---- État ----
+    // ---- State ----
     private CharacterController controller;
     private PlayerHealth health;
-    private ClimbHand[] hands;          // les 2 mains (trouvées automatiquement dans les enfants)
-    private ClimbHand activeHand;       // la main qui "porte" le joueur (la dernière qui a attrapé)
-    private Vector3 velocity;           // vitesse actuelle quand on est libre
-    private Vector3 startPosition;
+    private ClimbHand[] hands;          // both hands (found automatically in children)
+    private ClimbHand activeHand;       // the hand "carrying" the player (the last one that grabbed)
+    private Vector3 velocity;           // current velocity while free
+    private Vector3 startPosition;      // respawn point (initial position, then last checkpoint)
 
-    // Balancier : position/vitesse d'un point virtuel accroché à la prise (relatif à la prise).
+    // Swing: position/velocity of a virtual point hanging from the hold (relative to the hold).
     private Vector3 swingPos;
     private Vector3 swingVelocity;
-    private Vector3 swingOffset;        // décalage actuel du corps par rapport à "main sur la prise"
+    private Vector3 swingOffset;        // current body offset relative to "hand exactly on the hold"
 
-    // Historique des vitesses pendant l'escalade (tableau "circulaire").
+    // Velocity history while climbing (ring buffer).
     private Vector3[] samples;
     private int sampleIndex, sampleCount;
 
-    // Sol : dernier moment où on a touché le sol, et tolérance (secondes).
+    // Ground: last time the ground was touched, and tolerance (seconds).
     private float lastGroundedTime = float.NegativeInfinity;
     private const float groundedGraceTime = 0.12f;
 
-    // Chute ralentie (jet).
+    // Slowed fall (jetpack).
     private float slowFallTimer, slowFallSpeed, slowFallBrake;
 
-    /// <summary>Vrai si le joueur est accroché à une prise.</summary>
+    /// <summary>True if the player is attached to a hold or surface.</summary>
     public bool IsClimbing => activeHand != null;
 
-    /// <summary>Vitesse actuelle (pratique pour du debug / de l'UI).</summary>
+    /// <summary>Current free-movement velocity (handy for debugging / UI).</summary>
     public Vector3 Velocity => velocity;
 
     /// <summary>
-    /// Vrai si le joueur est debout sur le sol (et pas accroché).
-    /// controller.isGrounded "clignote" d'une frame à l'autre quand on est debout : on garde donc
-    /// une petite tolérance (groundedGraceTime) après le dernier contact avec le sol.
+    /// True if the player is standing on the ground (and not attached).
     /// </summary>
+    /// <remarks>
+    /// <c>controller.isGrounded</c> flickers from one frame to the next while standing, so a small
+    /// tolerance (<c>groundedGraceTime</c>) is kept after the last ground contact.
+    /// </remarks>
     public bool IsGrounded => !IsClimbing && Time.time - lastGroundedTime <= groundedGraceTime;
 
     /// <summary>
-    /// Remplace la vitesse du joueur (ex : saut). Ne fait rien s'il est accroché :
-    /// dans ce cas ce sont les mains qui le tiennent.
+    /// Replaces the player's velocity (e.g. a jump). Does nothing while attached:
+    /// in that case the hands are holding the player.
     /// </summary>
+    /// <param name="newVelocity">New velocity in m/s, world space.</param>
     public void SetVelocity(Vector3 newVelocity)
     {
         if (IsClimbing) return;
         velocity = newVelocity;
-        // On décolle : on n'est plus "au sol", même pendant la petite tolérance.
+        // Taking off: no longer "grounded", even during the grace period.
         if (newVelocity.y > 0f) lastGroundedTime = float.NegativeInfinity;
     }
 
-    /// <summary>Ajoute une poussée à la vitesse (ex : coup de monstre). Ignoré si le joueur est accroché.</summary>
+    /// <summary>Adds a push to the velocity (e.g. a monster hit). Ignored while the player is attached.</summary>
+    /// <param name="impulse">Velocity change in m/s, world space.</param>
     public void AddImpulse(Vector3 impulse)
     {
         if (!IsClimbing) velocity += impulse;
     }
 
     /// <summary>
-    /// Chute ralentie pendant "duration" secondes (ex : le jet) : la vitesse de chute est freinée
-    /// (de "brake" m/s par seconde) jusqu'à ne plus dépasser "maxFallSpeed".
+    /// Slowed fall for <paramref name="duration"/> seconds (e.g. the jetpack): the fall speed is braked
+    /// (by <paramref name="brake"/> m/s per second) until it no longer exceeds <paramref name="maxFallSpeed"/>.
     /// </summary>
+    /// <param name="duration">Duration in seconds. Keeps counting down even while attached.</param>
+    /// <param name="maxFallSpeed">Allowed fall speed in m/s (sign ignored).</param>
+    /// <param name="brake">Deceleration in m/s² applied until the allowed fall speed is reached.</param>
     public void StartSlowFall(float duration, float maxFallSpeed, float brake)
     {
         slowFallTimer = duration;
@@ -141,22 +150,22 @@ public class ClimbingLocomotion : MonoBehaviour
         slowFallBrake = brake;
     }
 
-    /// <summary>Vrai pendant une chute ralentie.</summary>
+    /// <summary>True during a slowed fall.</summary>
     public bool IsSlowFalling => slowFallTimer > 0f;
 
-    /// <summary>La main qui porte le joueur (null si personne n'est accroché).</summary>
+    /// <summary>The hand carrying the player (null if no hand is attached).</summary>
     public ClimbHand ActiveHand => activeHand;
 
-    /// <summary>Nombre de mains accrochées en ce moment (0, 1 ou 2).</summary>
+    /// <summary>Number of hands currently attached (0, 1 or 2).</summary>
     public int GrabbingHandCount
     {
         get { int n = 0; foreach (ClimbHand h in hands) if (h.IsGrabbing) n++; return n; }
     }
 
-    /// <summary>Déplacement clavier (ZQSD) envoyé par DesktopClimbSimulator en mode PC.</summary>
+    /// <summary>Keyboard movement (ZQSD/WASD) sent by <see cref="DesktopClimbSimulator"/> in PC mode.</summary>
     public Vector2 DesktopMoveInput { get; set; }
 
-    private PlayerInventory inventory; // son menu de main gauche utilise le stick gauche
+    private PlayerInventory inventory; // its left-hand menu uses the left stick
 
     private void Awake()
     {
@@ -168,17 +177,17 @@ public class ClimbingLocomotion : MonoBehaviour
         startPosition = transform.position;
     }
 
-    // LateUpdate s'exécute APRÈS tous les Update : les mains ont déjà lu leurs manettes,
-    // et le rig VR a déjà mis à jour la position des mains et de la tête.
+    // LateUpdate runs AFTER every Update: the hands have already read their controllers,
+    // and the VR rig has already updated the hand and head positions.
     private void LateUpdate()
     {
         float dt = Time.deltaTime;
-        if (dt <= 0f) return; // jeu en pause
+        if (dt <= 0f) return; // game paused
 
         FollowHead();
-        if (slowFallTimer > 0f) slowFallTimer -= dt; // le jet s'use même si on s'accroche entre-temps
+        if (slowFallTimer > 0f) slowFallTimer -= dt; // the jetpack wears off even if the player grabs something meanwhile
 
-        // La prise tenue a disparu entre-temps (barre rappelée, objet détruit...) : on la lâche.
+        // The held object disappeared in the meantime (recalled bar, destroyed object...): let go.
         if (IsClimbing && !activeHand.GrabTargetValid) activeHand.Release();
 
         if (IsClimbing) ClimbingMovement(dt);
@@ -188,31 +197,33 @@ public class ClimbingLocomotion : MonoBehaviour
         else if (IsGrounded && transform.position.y < startPosition.y - respawnFallDistance) Respawn();
     }
 
-    /// <summary>Nouveau point de réapparition (appelé par un Checkpoint).</summary>
+    /// <summary>Sets a new respawn point (called by a <see cref="Checkpoint"/>).</summary>
+    /// <param name="position">World position of the player's feet at respawn.</param>
     public void SetRespawnPoint(Vector3 position) => startPosition = position;
 
-    /// <summary>Point de réapparition actuel.</summary>
+    /// <summary>Current respawn point (initial position until a checkpoint is reached).</summary>
     public Vector3 RespawnPoint => startPosition;
 
     // ------------------------------------------------------------------
-    //  État 1 : accroché
+    //  State 1: attached
     // ------------------------------------------------------------------
 
     private void ClimbingMovement(float dt)
     {
-        // Le balancier calcule de combien le corps doit être décalé par rapport à la prise.
+        // The swing computes how far the body should be offset from the hold.
         swingOffset = UpdateSwing(dt);
 
-        // De combien faut-il bouger le corps pour que la main arrive à "prise + décalage du balancier" ?
+        // How much must the body move so the hand ends up at "hold + swing offset"?
         Vector3 offset = activeHand.AnchorWorldPosition + swingOffset - activeHand.transform.position;
 
         Vector3 before = transform.position;
-        controller.Move(offset);  // Move respecte les collisions (on ne traverse pas les murs).
+        controller.Move(offset);  // Move respects collisions (no going through walls).
 
-        // Vitesse réelle de cette frame = distance parcourue / temps.
+        // Actual velocity this frame = distance travelled / time.
         AddVelocitySample((transform.position - before) / dt);
     }
 
+    /// <summary>Pushes a velocity sample into the ring buffer.</summary>
     private void AddVelocitySample(Vector3 v)
     {
         samples[sampleIndex] = v;
@@ -220,6 +231,7 @@ public class ClimbingLocomotion : MonoBehaviour
         sampleCount = Mathf.Min(sampleCount + 1, samples.Length);
     }
 
+    /// <summary>Average of the stored velocity samples (zero if none).</summary>
     private Vector3 AverageVelocity()
     {
         if (sampleCount == 0) return Vector3.zero;
@@ -229,46 +241,47 @@ public class ClimbingLocomotion : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  État 2 : libre (en l'air ou au sol)
+    //  State 2: free (in the air or on the ground)
     // ------------------------------------------------------------------
 
     private void FreeMovement(float dt)
     {
-        // Gravité (avec une limite de vitesse de chute).
+        // Gravity (with a fall speed limit).
         velocity.y = Mathf.Max(velocity.y + gravity * dt, -maxFallSpeed);
 
-        // Chute ralentie (jet) : on freine progressivement jusqu'à la vitesse de chute permise.
+        // Slowed fall (jetpack): brake progressively down to the allowed fall speed.
         if (slowFallTimer > 0f && velocity.y < -slowFallSpeed)
             velocity.y = Mathf.MoveTowards(velocity.y, -slowFallSpeed, slowFallBrake * dt);
 
-        bool dead = health != null && health.IsDead; // mort : on ne marche pas (Z/S servent au menu)
+        bool dead = health != null && health.IsDead; // dead: no walking (forward/back keys drive the menu)
         Vector3 walk = enableStickWalk && IsGrounded && !dead ? StickWalkVelocity() : Vector3.zero;
 
         CollisionFlags hit = controller.Move((velocity + walk) * dt);
 
-        // Touché le sol : on arrête la chute et on freine le glissement horizontal.
+        // Hit the ground: stop falling and brake horizontal sliding.
         if ((hit & CollisionFlags.Below) != 0)
         {
             lastGroundedTime = Time.time;
-            velocity.y = -1f; // petite valeur négative pour rester "collé" au sol
-            float keep = Mathf.Exp(-groundFriction * dt); // freinage indépendant du framerate
+            velocity.y = -1f; // small negative value to stay "glued" to the ground
+            float keep = Mathf.Exp(-groundFriction * dt); // framerate-independent braking
             velocity.x *= keep;
             velocity.z *= keep;
         }
-        // Touché un plafond : on arrête de monter.
+        // Hit a ceiling: stop going up.
         if ((hit & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f;
     }
 
+    /// <summary>Walking velocity from the left stick (or desktop keyboard), relative to the gaze direction.</summary>
     private Vector3 StickWalkVelocity()
     {
-        // Stick gauche de la manette (Touch / Touch Pro). Vaut (0,0) si on joue avec les mains.
+        // Left stick of the Touch / Touch Pro controller. (0,0) when playing with bare hands.
         Vector2 stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, OVRInput.Controller.LTouch);
-        if (inventory != null && inventory.BlocksLeftStick) stick = Vector2.zero; // on choisit un objet
-        // Mode PC : le clavier remplace le stick s'il est plus "poussé".
+        if (inventory != null && inventory.BlocksLeftStick) stick = Vector2.zero; // the player is choosing an item
+        // PC mode: the keyboard overrides the stick if it is pushed further.
         if (DesktopMoveInput.sqrMagnitude > stick.sqrMagnitude) stick = Vector2.ClampMagnitude(DesktopMoveInput, 1f);
         if (stick == Vector2.zero) return Vector3.zero;
 
-        // "Avant" = la direction du regard, mise à plat (on ne veut pas marcher dans le sol).
+        // "Forward" = gaze direction flattened onto the horizontal plane (don't walk into the ground).
         Transform reference = head != null ? head : transform;
         Vector3 forward = Vector3.ProjectOnPlane(reference.forward, Vector3.up).normalized;
         Vector3 right = Vector3.Cross(Vector3.up, forward);
@@ -276,15 +289,21 @@ public class ClimbingLocomotion : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Événements envoyés par les mains (ClimbHand)
+    //  Events sent by the hands (ClimbHand)
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Called by a <see cref="ClimbHand"/> when it grabs something. The hand becomes the active hand,
+    /// unless the player is falling fast and the grab point is too low relative to the head
+    /// (the hand is then released immediately).
+    /// </summary>
+    /// <param name="hand">The hand that just grabbed.</param>
     public void OnHandGrab(ClimbHand hand)
     {
-        // La dernière main qui attrape devient la main "active".
-        // Si on était en l'air, la vitesse de chute devient la vitesse de départ du balancier.
-        // (Si une main tenait déjà, on garde la vitesse du balancier en cours.)
-        // En chute (aucune main ne tient) : on refuse une prise trop basse par rapport à la tête.
+        // The last hand that grabs becomes the "active" hand.
+        // If the player was in the air, the fall velocity becomes the swing's initial velocity.
+        // (If a hand was already holding, the current swing velocity is kept.)
+        // While falling (no hand holding): refuse a grab that is too low relative to the head.
         bool falling = activeHand == null && velocity.y < -3f;
         bool holdTooLow = head != null && hand.transform.position.y < head.position.y - 0.2f;
         if (falling && holdTooLow)
@@ -295,15 +314,15 @@ public class ClimbingLocomotion : MonoBehaviour
 
         if (activeHand == null) swingVelocity = velocity;
         activeHand = hand;
-        //velocity = Vector3.zero; //Utilisée avant pour stoper entièremement plutot que mettre un effets de balancier
+        //velocity = Vector3.zero; // Previously used to stop dead instead of applying the swing effect
         sampleCount = 0;
         ResetSwingPosition();
     }
 
     /// <summary>
-    /// Le balancier repart de sa position de repos (sous la nouvelle prise), en gardant sa vitesse.
-    /// À appeler à chaque changement de prise : la nouvelle ancre est posée là où est la main,
-    /// donc le décalage accumulé avec l'ancienne prise n'a plus de sens.
+    /// Restarts the swing from its rest position (below the new hold) while keeping its velocity.
+    /// Must be called on every hold change: the new anchor is placed where the hand is,
+    /// so the offset accumulated with the previous hold no longer makes sense.
     /// </summary>
     private void ResetSwingPosition()
     {
@@ -311,81 +330,90 @@ public class ClimbingLocomotion : MonoBehaviour
         swingOffset = Vector3.zero;
     }
 
-    // Position de repos : pile sous la prise, corde à peine étirée par le poids du joueur.
+    // Rest position: straight below the hold, rope slightly stretched by the player's weight (static equilibrium).
     private Vector3 SwingRestPos => Vector3.down * (ropeLength + Mathf.Abs(gravity) / ropeStiffness);
 
     /// <summary>
-    /// Simule un pendule élastique accroché à la prise et renvoie le décalage du corps
-    /// par rapport à la position "main pile sur la prise".
+    /// Simulates an elastic pendulum hanging from the hold and returns the body's offset
+    /// relative to the "hand exactly on the hold" position.
     /// </summary>
+    /// <param name="dt">Frame delta time in seconds.</param>
+    /// <returns>Offset to add to the anchor position (zero at rest).</returns>
     private Vector3 UpdateSwing(float dt)
     {
-        // crée le vecteur de direction
+        // Gravity acting on the pendulum mass.
         swingVelocity += Vector3.up * gravity * dt;
 
-        // bras qui permets de weing
+        // Elastic arm (spring + damper along the rope axis) that makes the body swing.
         float length = swingPos.magnitude;
         if (length > 0.0001f)
         {
-            Vector3 dir = swingPos / length;                       // direction prise -> corps
-            float stretch = length - ropeLength;                   // de combien la corde est étirée
-            float radialSpeed = Vector3.Dot(swingVelocity, dir);   // vitesse dans l'axe de la corde
+            Vector3 dir = swingPos / length;                       // hold -> body direction
+            float stretch = length - ropeLength;                   // how much the rope is stretched
+            float radialSpeed = Vector3.Dot(swingVelocity, dir);   // velocity along the rope axis
             swingVelocity += dir * (-ropeStiffness * stretch - ropeDamping * radialSpeed) * dt;
         }
 
-        // balancier pour amortir
+        // Global damping so the swing dies out (framerate-independent).
         swingVelocity *= Mathf.Exp(-swingDamping * dt);
 
-        // next step
+        // Integrate position (semi-implicit Euler).
         swingPos += swingVelocity * dt;
         return swingPos - SwingRestPos;
     }
 
+    /// <summary>
+    /// Called by a <see cref="ClimbHand"/> when it lets go. If the other hand still holds, it takes over;
+    /// otherwise the player either mantles onto a ledge or is launched with the averaged climbing velocity.
+    /// </summary>
+    /// <param name="hand">The hand that just released.</param>
     public void OnHandRelease(ClimbHand hand)
     {
-        if (hand != activeHand) return; // l'autre main lâche : rien ne change
+        if (hand != activeHand) return; // the other hand let go: nothing changes
 
-        // L'autre main tient-elle encore quelque chose ? Si oui, elle prend le relais.
+        // Is the other hand still holding something? If so, it takes over.
         foreach (ClimbHand other in hands)
         {
             if (other != hand && other.IsGrabbing)
             {
                 activeHand = other;
-                other.ReAnchor(); // nouveau point d'ancrage = position actuelle, pour éviter un "saut"
-                ResetSwingPosition(); // le balancier continue, mais autour de la nouvelle prise
+                other.ReAnchor(); // new anchor = current position, to avoid a "jump"
+                ResetSwingPosition(); // the swing continues, but around the new hold
                 return;
             }
         }
 
         activeHand = null;
 
-        // Lâché le dessus d'un rebord avec la tête au-dessus : on monte dessus.
+        // Released the top of a ledge with the head above it: climb onto it.
         if (TryMantle(hand)) return;
 
-        // Plus aucune main : LANCER ! On garde la vitesse moyenne, amplifiée et limitée.
+        // No hand left: LAUNCH! Keep the average velocity, amplified and clamped.
         velocity = Vector3.ClampMagnitude(AverageVelocity() * launchMultiplier, maxLaunchSpeed);
     }
 
     /// <summary>
-    /// SE HISSER SUR UN REBORD : la capsule du corps reste toujours sous la main, donc sans aide on ne
-    /// passerait jamais par-dessus une arête. Si on lâche le dessus d'une surface plate alors que la tête
-    /// est plus haute que la main, on pose le joueur DEBOUT sur la surface (s'il y a la place).
+    /// Ledge mantling. The body capsule always stays below the hand, so without help the player could
+    /// never get over an edge. If the top of a flat surface is released while the head is higher than the
+    /// hand, the player is placed STANDING on the surface (if there is room).
     /// </summary>
+    /// <param name="hand">The hand that just released.</param>
+    /// <returns>True if the player was moved onto the ledge.</returns>
     private bool TryMantle(ClimbHand hand)
     {
         if (!enableMantle || !hand.LastReleaseWasFlatSurface || head == null) return false;
 
         Vector3 anchor = hand.LastAnchorWorldPosition;
-        if (head.position.y < anchor.y + mantleHeadClearance) return false; // pas assez hissé
-        if (anchor.y < transform.position.y + controller.stepOffset) return false; // c'est le sol sous nos pieds
+        if (head.position.y < anchor.y + mantleHeadClearance) return false; // not pulled up enough
+        if (anchor.y < transform.position.y + controller.stepOffset) return false; // that's the ground under our feet
 
-        // On avance un peu sur la surface, dans la direction "corps -> main".
+        // Move a bit onto the surface, in the "body -> hand" direction.
         Vector3 inward = anchor - head.position;
         inward.y = 0f;
         if (inward.sqrMagnitude < 0.0001f) inward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
         Vector3 feet = anchor + inward.normalized * mantleForward + Vector3.up * 0.02f;
 
-        // Y a-t-il la place pour le corps à cet endroit ? (on coupe notre capsule le temps du test)
+        // Is there room for the body there? (our own capsule is disabled during the test)
         float radius = controller.radius;
         float height = Mathf.Max(controller.height, radius * 2f);
         controller.enabled = false;
@@ -393,7 +421,7 @@ public class ClimbingLocomotion : MonoBehaviour
                                             radius, ~0, QueryTriggerInteraction.Ignore);
         if (!blocked)
         {
-            // Le bas de la capsule est décalé du pivot du rig (en VR, le joueur bouge dans sa pièce).
+            // The capsule bottom is offset from the rig pivot (in VR the player walks around their room).
             Vector3 capsuleOffset = transform.TransformVector(new Vector3(controller.center.x, 0f, controller.center.z));
             transform.position = feet - capsuleOffset;
             velocity = Vector3.zero;
@@ -404,12 +432,12 @@ public class ClimbingLocomotion : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Utilitaires
+    //  Utilities
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// En VR le joueur peut se déplacer physiquement dans sa pièce : on place la capsule
-    /// sous sa tête, et on adapte sa hauteur à la taille du joueur.
+    /// In VR the player can physically move around their room: the capsule is placed
+    /// under the head, and its height is adapted to the player's height.
     /// </summary>
     private void FollowHead()
     {
@@ -419,13 +447,16 @@ public class ClimbingLocomotion : MonoBehaviour
         controller.center = new Vector3(local.x, controller.height / 2f + controller.skinWidth, local.z);
     }
 
-    /// <summary>Replace le joueur au point de départ (après une chute dans le vide).</summary>
+    /// <summary>
+    /// Moves the player back to the respawn point (after a fall into the void, a big fall below the
+    /// checkpoint, or death). Releases both hands, refills their stamina and resets velocity.
+    /// </summary>
     public void Respawn()
     {
         foreach (ClimbHand h in hands) { h.Release(); h.Stamina?.Refill(); }
         activeHand = null;
         velocity = Vector3.zero;
-        // On ne peut pas "téléporter" un CharacterController actif : on le coupe le temps du déplacement.
+        // An active CharacterController cannot be "teleported": disable it during the move.
         controller.enabled = false;
         transform.position = startPosition;
         controller.enabled = true;

@@ -1,16 +1,20 @@
 using UnityEngine;
 
 /// <summary>
-/// AFFICHAGE DE L'INVENTAIRE (à mettre à côté de PlayerInventory).
-///
-///  - PC : une barre d'objets en bas de l'écran (TAB, ou juste après un changement) + l'endurance des mains.
-///  - VR : l'interface écran (OnGUI) n'existe pas dans le casque, donc on affiche un petit
-///         texte 3D au-dessus de la main dont le menu est ouvert (A / X maintenu), tourné vers la tête.
+/// Inventory display (place it next to <see cref="PlayerInventory"/>).
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>Desktop: an item bar at the bottom of the screen (while TAB is held, or right after a change)
+/// plus the stamina of each hand, drawn with IMGUI (<c>OnGUI</c>).</item>
+/// <item>VR: screen-space UI (OnGUI) is not visible in the headset, so a small 3D text is shown
+/// above the hand whose menu is open (opened with A / X), always facing the head.</item>
+/// </list>
+/// </remarks>
 [RequireComponent(typeof(PlayerInventory))]
 public class InventoryDisplay : MonoBehaviour
 {
-    [Header("VR : texte au poignet")]
+    [Header("VR: wrist text")]
     [SerializeField] private Vector3 vrTextOffset = new Vector3(0f, 0.08f, 0f);
     [SerializeField] private float vrTextSize = 0.004f;
 
@@ -40,7 +44,7 @@ public class InventoryDisplay : MonoBehaviour
 
     private void UpdateVRText()
     {
-        // Le menu n'est affiché que pendant qu'on maintient A / X, à côté de la main concernée.
+        // The menu is only shown while it is open, next to the hand it belongs to.
         ClimbHand anchor = inventory.MenuHand;
         if (anchor == null || inventory.Head == null)
         {
@@ -51,7 +55,7 @@ public class InventoryDisplay : MonoBehaviour
         if (vrText == null) vrText = CreateText(transform);
         vrText.gameObject.SetActive(true);
 
-        // Le texte suit la main mais regarde toujours la tête (sinon il serait illisible).
+        // The text follows the hand but always faces the head (otherwise it would be unreadable).
         Transform t = vrText.transform;
         t.position = anchor.transform.position + vrTextOffset;
         t.rotation = Quaternion.LookRotation(t.position - inventory.Head.position, Vector3.up);
@@ -59,7 +63,10 @@ public class InventoryDisplay : MonoBehaviour
         vrText.text = BuildVRList();
     }
 
-    /// <summary>"Rien" + tous les objets ; la ligne surlignée en couleur, entre flèches. [G]/[D] = main qui le tient.</summary>
+    /// <summary>
+    /// Builds the rich-text menu: "Rien" (nothing) followed by every item; the highlighted line is
+    /// drawn in the item's color between arrows. [G]/[D] marks the hand holding it (left/right).
+    /// </summary>
     private string BuildVRList()
     {
         var items = inventory.Items;
@@ -86,6 +93,7 @@ public class InventoryDisplay : MonoBehaviour
         return sb.ToString();
     }
 
+    /// <summary>Creates the world-space TextMesh (built-in legacy font, rich text, anchored at bottom center).</summary>
     private TextMesh CreateText(Transform parent)
     {
         var go = new GameObject("InventoryText_VR");
@@ -93,6 +101,7 @@ public class InventoryDisplay : MonoBehaviour
         var tm = go.AddComponent<TextMesh>();
         tm.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         go.GetComponent<MeshRenderer>().sharedMaterial = tm.font.material;
+        // Large font size with a tiny character size keeps the text sharp at small world scale.
         tm.fontSize = 48;
         tm.characterSize = vrTextSize;
         tm.anchor = TextAnchor.LowerCenter;
@@ -103,7 +112,7 @@ public class InventoryDisplay : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  PC
+    //  Desktop
     // ------------------------------------------------------------------
 
     private GUIStyle boxStyle;
@@ -111,18 +120,18 @@ public class InventoryDisplay : MonoBehaviour
     private void OnGUI()
     {
         if (!inventory.IsDesktop) return;
-        if (health != null && health.IsDead) return; // écran noir + menu de réapparition
+        if (health != null && health.IsDead) return; // black screen + respawn menu take over
         if (boxStyle == null)
         {
             boxStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = 12 };
         }
 
-        // --- Barre d'objets (seulement avec TAB, ou juste après un changement) ---
+        // --- Item bar (only while TAB is held, or right after a change) ---
         var items = inventory.Items;
         const float w = 110f, h = 56f, gap = 6f;
         if (inventory.ShowDesktopBar)
         {
-            int slots = items.Count + 1; // case 0 = rien en main
+            int slots = items.Count + 1; // slot 0 = empty hand
             float total = slots * (w + gap) - gap;
             float x0 = (Screen.width - total) / 2f, y = Screen.height - h - 12f;
             for (int i = 0; i < slots; i++)
@@ -132,6 +141,7 @@ public class InventoryDisplay : MonoBehaviour
                 bool sel = i - 1 == inventory.SelectedIndex;
                 Color c = it != null ? it.Color : Color.white;
 
+                // Selected slot: full item color plus an outline box; others: faded and slightly transparent.
                 Color old = GUI.color;
                 GUI.color = sel ? c : Color.Lerp(c, Color.white, 0.4f) * new Color(1f, 1f, 1f, 0.8f);
                 if (sel) GUI.Box(new Rect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), GUIContent.none);
@@ -142,17 +152,18 @@ public class InventoryDisplay : MonoBehaviour
         }
         else
         {
-            // Petit rappel discret de l'objet en main.
+            // Small, unobtrusive reminder of the held item.
             Item cur = inventory.SelectedItem;
             GUI.Label(new Rect(Screen.width - 260f, Screen.height - 28f, 250f, 20f),
                       $"En main : {(cur != null ? cur.DisplayName : "rien")}   (TAB : inventaire)");
         }
 
-        // --- Endurance des mains ---
+        // --- Hand stamina ---
         DrawStamina(new Rect(12f, Screen.height - 50f, 160f, 16f), "Main G", inventory.LeftHand);
         DrawStamina(new Rect(12f, Screen.height - 28f, 160f, 16f), "Main D", inventory.RightHand);
     }
 
+    /// <summary>Draws a stamina bar (red to green, solid red when exhausted) with a label on its right.</summary>
     private static void DrawStamina(Rect r, string label, ClimbHand hand)
     {
         if (hand == null || hand.Stamina == null) return;
@@ -165,5 +176,6 @@ public class InventoryDisplay : MonoBehaviour
         GUI.Label(new Rect(r.xMax + 6f, r.y - 2f, 120f, 20f), label + (hand.Stamina.IsExhausted ? " (épuisée)" : ""));
     }
 
+    /// <summary>"xN" for limited items, empty for infinite ones.</summary>
     private static string ChargesText(Item it) => it.InfiniteCharges ? "" : $"x{it.Charges}";
 }

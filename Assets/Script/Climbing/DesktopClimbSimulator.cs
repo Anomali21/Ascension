@@ -4,80 +4,89 @@ using UnityEngine.InputSystem;
 using UnityEngine.XR;
 
 /// <summary>
-/// MODE PC : permet de tester l'escalade SANS casque VR, avec la souris et le clavier.
-/// À mettre sur la racine du rig (le même objet que ClimbingLocomotion).
-///
-/// Contrôles (modifiables dans l'Inspector, section "Contrôles") :
-///   Souris              : regarder autour (quand aucune main ne tient de prise)
-///   Clic gauche maintenu : main GAUCHE serre (attrape la prise visée par le viseur)
-///   Clic droit maintenu  : main DROITE serre
-///   Souris en tenant     : tire la main -> descendre la souris = le corps monte
-///   ZQSD (ou WASD)       : marcher au sol ; accroché : Z/S avance/recule le corps
-///   Haut d'un rebord     : se hisser (tête au-dessus de la main) puis lâcher = monter dessus
-///   E / molette / 1-9    : objets (voir PlayerInventory)
-///
-/// Comment ça marche ?
-///   Ce script joue le rôle des manettes VR : à chaque frame, il PLACE les mains (LeftHandAnchor,
-///   RightHandAnchor) et coche/décoche "simulatedGrip" sur chaque ClimbHand.
-///   ClimbHand et ClimbingLocomotion fonctionnent ensuite exactement comme en VR : ils ne savent
-///   pas que c'est une souris !
-///
-/// [DefaultExecutionOrder(-50)] : ce script s'exécute AVANT les autres (ClimbHand...),
-/// pour que les mains soient déjà à leur place quand ClimbHand cherche une prise.
+/// PC mode: lets you test climbing WITHOUT a VR headset, using mouse and keyboard.
+/// Put on the rig root (the same object as <see cref="ClimbingLocomotion"/>).
 /// </summary>
+/// <remarks>
+/// <para>Controls (editable in the Inspector, "Controls" section):</para>
+/// <list type="table">
+/// <item><term>Mouse</term><description>look around (when no hand is holding)</description></item>
+/// <item><term>Hold left click</term><description>LEFT hand grips (grabs the hold under the crosshair)</description></item>
+/// <item><term>Hold right click</term><description>RIGHT hand grips</description></item>
+/// <item><term>Mouse while holding</term><description>pulls the hand: moving the mouse down lifts the body</description></item>
+/// <item><term>ZQSD (AZERTY) / WASD (QWERTY)</term><description>walk on the ground; while attached, forward/back moves the body forward/back</description></item>
+/// <item><term>Top of a ledge</term><description>pull up (head above the hand) then release = climb onto it</description></item>
+/// <item><term>E / mouse wheel / 1-9</term><description>items (see PlayerInventory)</description></item>
+/// </list>
+/// <para>
+/// How it works: this script plays the role of the VR controllers. Every frame it POSITIONS the hands
+/// (LeftHandAnchor, RightHandAnchor) and sets/clears <see cref="ClimbHand.simulatedGrip"/> on each
+/// <see cref="ClimbHand"/>. ClimbHand and ClimbingLocomotion then behave exactly as in VR: they do not
+/// know it is a mouse.
+/// </para>
+/// <para>
+/// <c>[DefaultExecutionOrder(-50)]</c>: this script runs BEFORE the others (ClimbHand...), so the hands
+/// are already in place when ClimbHand searches for a hold.
+/// </para>
+/// </remarks>
 [DefaultExecutionOrder(-50)]
 public class DesktopClimbSimulator : MonoBehaviour
 {
+    /// <summary>How the PC mode is selected.</summary>
+    /// <remarks>
+    /// <c>Auto</c>: PC mode only if no headset is detected. <c>ForceDesktop</c>: always PC mode.
+    /// <c>ForceVR</c>: never PC mode.
+    /// </remarks>
     public enum Mode { Auto, ForceDesktop, ForceVR }
 
-    [Tooltip("Auto = mode PC seulement si aucun casque VR n'est détecté.")]
+    [Tooltip("Auto = PC mode only if no VR headset is detected.")]
     [SerializeField] private Mode mode = Mode.Auto;
 
-    [Header("Références")]
-    [Tooltip("La caméra (CenterEyeAnchor).")]
+    [Header("References")]
+    [Tooltip("The camera (CenterEyeAnchor).")]
     [SerializeField] private Transform head;
     [SerializeField] private ClimbHand leftHand;
     [SerializeField] private ClimbHand rightHand;
-    [Tooltip("Composants VR à désactiver en mode PC (OVRCameraRig, OVRManager...) :\n" +
-             "sinon ils replaceraient la caméra et les mains à chaque frame.")]
+    [Tooltip("VR components to disable in PC mode (OVRCameraRig, OVRManager...):\n" +
+             "otherwise they would reposition the camera and hands every frame.")]
     [SerializeField] private Behaviour[] vrOnlyComponents;
 
     // =====================================================================
-    //  CONTRÔLES : c'est ICI qu'on choisit les touches.
-    //  Dans l'Inspector, chaque action a une liste de "Bindings" : clique dessus
-    //  pour changer la touche, ou ajoute-en une avec le "+".
-    //  Les touches clavier sont en position QWERTY : "<Keyboard>/w" = la touche Z sur un AZERTY.
+    //  CONTROLS: key bindings are chosen HERE.
+    //  In the Inspector, each action has a list of "Bindings": click one to
+    //  change the key, or add another with "+".
+    //  Keyboard keys use QWERTY physical positions: "<Keyboard>/w" = the Z key on AZERTY.
     // =====================================================================
-    [Header("Contrôles")]
+    [Header("Controls")]
     [SerializeField] private InputAction leftGripAction = new InputAction("Left Grip", InputActionType.Button, "<Mouse>/leftButton");
     [SerializeField] private InputAction rightGripAction = new InputAction("Right Grip", InputActionType.Button, "<Mouse>/rightButton");
     [SerializeField] private InputAction lookAction = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
     [SerializeField] private InputAction moveAction = new InputAction("Move", InputActionType.Value);
 
-    [Header("Réglages")]
-    [Tooltip("Hauteur des yeux en mode PC (mètres).")]
+    [Header("Settings")]
+    [Tooltip("Eye height in PC mode (meters).")]
     [SerializeField] private float eyeHeight = 1.6f;
-    [Tooltip("Rotation de la caméra, en degrés par pixel de souris.")]
+    [Tooltip("Camera rotation, in degrees per mouse pixel.")]
     [SerializeField] private float lookSensitivity = 0.1f;
-    [Tooltip("Déplacement de la main quand on tire, en mètres par pixel de souris.")]
+    [Tooltip("Hand movement when pulling, in meters per mouse pixel.")]
     [SerializeField] private float pullSensitivity = 0.002f;
-    [Tooltip("Longueur du bras : distance max entre la tête et la main (mètres).")]
+    [Tooltip("Arm length: maximum distance between the head and the hand (meters).")]
     [SerializeField] private float armReach = 1.2f;
 
-    [Tooltip("Accroché : vitesse (m/s) à laquelle Z/S avance/recule le corps par rapport à la main.\n" +
-             "Sert à passer PAR-DESSUS un rebord (la souris ne fait que monter/descendre).")]
+    [Tooltip("While attached: speed (m/s) at which forward/back keys move the body relative to the hand.\n" +
+             "Used to get OVER a ledge (the mouse only moves up/down).")]
     [SerializeField] private float mantleSpeed = 1f;
 
-    // ---- État ----
-    private bool desktopActive;            // vrai une fois le mode PC activé
-    private float yaw, pitch;              // orientation de la caméra
+    // ---- State ----
+    private bool desktopActive;            // true once PC mode is enabled
+    private float yaw, pitch;              // camera orientation
     private ClimbingLocomotion locomotion;
     private PlayerHealth health;
-    private ClimbHand pulledHand;          // la main que la souris tire en ce moment
-    private Vector3 pulledHandOffset;      // sa position par rapport à la tête (main - tête)
+    private ClimbHand pulledHand;          // the hand currently pulled by the mouse
+    private Vector3 pulledHandOffset;      // its position relative to the head (hand - head)
     private readonly RaycastHit[] aimHits = new RaycastHit[16];
 
-    /// <summary>Vrai si on joue en mode PC (clavier + souris) plutôt qu'en VR.</summary>
+    /// <summary>True if playing in PC mode (keyboard + mouse) rather than VR.</summary>
     public bool IsDesktopActive => desktopActive;
 
     private void Awake()
@@ -85,8 +94,8 @@ public class DesktopClimbSimulator : MonoBehaviour
         locomotion = GetComponent<ClimbingLocomotion>();
         health = GetComponent<PlayerHealth>();
 
-        // ZQSD/WASD : un "composite" combine 4 touches en un seul Vector2. Il ne peut pas être
-        // créé dans la déclaration du champ, donc on l'ajoute ici s'il n'existe pas encore.
+        // ZQSD/WASD: a "composite" combines 4 keys into a single Vector2. It cannot be created
+        // in the field initializer, so it is added here if no binding exists yet.
         if (moveAction.bindings.Count == 0)
         {
             moveAction.AddCompositeBinding("2DVector")
@@ -97,24 +106,24 @@ public class DesktopClimbSimulator : MonoBehaviour
         }
     }
 
-    // Start peut être une "coroutine" (IEnumerator) : elle peut attendre des frames.
+    // Start can be a coroutine (IEnumerator): it can wait for frames.
     private IEnumerator Start()
     {
-        // (Les petites boules des mains sont créées par HandStamina, qui les colore selon l'endurance.)
+        // (The hand visuals are created by HandVisual, which also shows stamina as the hand tint.)
 
-        yield return null; // on laisse 1 frame au système XR pour détecter un éventuel casque
+        yield return null; // give the XR system one frame to detect a possible headset
 
         bool vrConnected = XRSettings.isDeviceActive;
         bool useDesktop = mode == Mode.ForceDesktop || (mode == Mode.Auto && !vrConnected);
-        if (!useDesktop) { enabled = false; yield break; } // casque présent : ce script ne sert à rien
+        if (!useDesktop) { enabled = false; yield break; } // headset present: this script is not needed
 
-        // On coupe les composants VR qui piloteraient la caméra et les mains.
+        // Disable the VR components that would drive the camera and hands.
         foreach (Behaviour b in vrOnlyComponents) if (b != null) b.enabled = false;
 
         head.localPosition = new Vector3(0f, eyeHeight, 0f);
         head.localRotation = Quaternion.identity;
 
-        // Curseur caché et bloqué au centre de l'écran (comme un FPS).
+        // Cursor hidden and locked to the screen center (FPS style).
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
@@ -130,6 +139,7 @@ public class DesktopClimbSimulator : MonoBehaviour
         Cursor.visible = true;
     }
 
+    /// <summary>Enables or disables all input actions owned by this component.</summary>
     private void EnableActions(bool on)
     {
         foreach (InputAction a in new[] { leftGripAction, rightGripAction, lookAction, moveAction })
@@ -142,17 +152,17 @@ public class DesktopClimbSimulator : MonoBehaviour
     {
         if (!desktopActive) return;
 
-        // 1. Les clics deviennent le "grip" des mains.
+        // 1. Mouse clicks become the hands' "grip".
         leftHand.simulatedGrip = leftGripAction.IsPressed();
         rightHand.simulatedGrip = rightGripAction.IsPressed();
 
-        // 2. Marche au clavier (utilisé par ClimbingLocomotion quand on est au sol).
+        // 2. Keyboard walking (used by ClimbingLocomotion while on the ground).
         locomotion.DesktopMoveInput = moveAction.ReadValue<Vector2>();
 
-        Vector2 mouse = lookAction.ReadValue<Vector2>(); // déplacement de la souris depuis la dernière frame (pixels)
-        ClimbHand active = locomotion.ActiveHand;        // la main qui porte le joueur (ou null)
+        Vector2 mouse = lookAction.ReadValue<Vector2>(); // mouse movement since last frame (pixels)
+        ClimbHand active = locomotion.ActiveHand;        // the hand carrying the player (or null)
 
-        // 3. Personne n'est accroché : la souris fait tourner la caméra.
+        // 3. Nobody is attached: the mouse rotates the camera.
         if (active == null)
         {
             yaw += mouse.x * lookSensitivity;
@@ -160,61 +170,65 @@ public class DesktopClimbSimulator : MonoBehaviour
             head.localRotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
-        // 4. On place chaque main.
+        // 4. Position each hand.
         PlaceHand(leftHand, active, mouse);
         PlaceHand(rightHand, active, mouse);
     }
 
+    /// <summary>
+    /// Positions one hand: the active hand follows the mouse pull, another attached hand stays on its anchor,
+    /// and a free hand goes to the crosshair target.
+    /// </summary>
     private void PlaceHand(ClimbHand hand, ClimbHand active, Vector2 mouse)
     {
         if (hand == active)
         {
-            // Main ACTIVE : la souris la tire.
-            // Souris haut/bas -> main vers le haut/bas du MONDE (pas de la caméra : même si on regarde
-            // en l'air, tirer vers le bas fait monter tout droit). Souris gauche/droite -> sur le côté.
+            // ACTIVE hand: the mouse pulls it.
+            // Mouse up/down -> hand up/down in WORLD space (not camera space: even when looking up,
+            // pulling down lifts straight up). Mouse left/right -> sideways.
             if (pulledHand != hand)
             {
-                // Elle vient de devenir active : on part de sa position actuelle (par rapport à la tête).
+                // It just became active: start from its current position (relative to the head).
                 pulledHand = hand;
                 pulledHandOffset = hand.transform.position - head.position;
             }
             Vector3 sideways = Vector3.ProjectOnPlane(head.right, Vector3.up).normalized;
             pulledHandOffset += (sideways * mouse.x + Vector3.up * mouse.y) * pullSensitivity;
 
-            // Z/S : la main recule/avance par rapport à la tête = le corps avance/recule.
-            // (Ex : arrivé en haut d'un mur, monter la souris puis Z pour passer par-dessus le rebord.)
+            // Forward/back keys: the hand moves back/forward relative to the head = the body moves forward/back.
+            // (E.g. at the top of a wall, move the mouse up then press forward to get over the ledge.)
             Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
             pulledHandOffset -= forward * (moveAction.ReadValue<Vector2>().y * mantleSpeed * Time.deltaTime);
 
-            pulledHandOffset = Vector3.ClampMagnitude(pulledHandOffset, armReach); // le bras a une longueur max
+            pulledHandOffset = Vector3.ClampMagnitude(pulledHandOffset, armReach); // the arm has a maximum length
             hand.transform.position = head.position + pulledHandOffset;
         }
         else if (hand.IsGrabbing)
         {
-            // Main accrochée mais pas active : elle reste collée à sa prise.
+            // Attached but not active hand: it stays on its hold.
             hand.transform.position = hand.AnchorWorldPosition;
         }
         else
         {
-            // Main libre : elle se place là où vise le viseur (centre de l'écran).
+            // Free hand: placed where the crosshair (screen center) points.
             hand.transform.position = AimPoint();
         }
 
         if (active == null) pulledHand = null;
     }
 
-    /// <summary>Point visé par le centre de l'écran, à portée de bras au maximum.</summary>
+    /// <summary>Point targeted by the screen center, at most at arm's reach.</summary>
     private Vector3 AimPoint()
     {
-        // Raycast = on lance un rayon invisible depuis les yeux, droit devant.
-        // QueryTriggerInteraction.Collide : on touche aussi les prises (qui sont des triggers)...
+        // Cast an invisible ray from the eyes, straight ahead.
+        // QueryTriggerInteraction.Collide: also hit holds (which are triggers)...
         int count = Physics.RaycastNonAlloc(head.position, head.forward, aimHits, armReach, ~0, QueryTriggerInteraction.Collide);
         float best = float.MaxValue;
         Vector3 point = head.position + head.forward * armReach;
         for (int i = 0; i < count; i++)
         {
             Collider c = aimHits[i].collider;
-            // ... mais on ignore les autres triggers (zones de checkpoint, monstres...) et notre propre corps.
+            // ...but ignore other triggers (checkpoint zones, monsters...) and our own body.
             if (c.isTrigger && c.GetComponentInParent<ClimbHold>() == null) continue;
             if (c.transform.IsChildOf(transform)) continue;
             if (aimHits[i].distance < best) { best = aimHits[i].distance; point = aimHits[i].point; }
@@ -223,14 +237,14 @@ public class DesktopClimbSimulator : MonoBehaviour
     }
 
 
-    /// <summary>Affiche le viseur et le texte d'aide (coupé par le menu principal).</summary>
+    /// <summary>Shows the crosshair and help text (turned off by the main menu).</summary>
     public bool ShowHelp { get; set; } = true;
 
-    // OnGUI : dessine une interface très simple (viseur + aide), pratique pour du debug.
+    // OnGUI: draws a very simple interface (crosshair + help), handy for debugging.
     private void OnGUI()
     {
         if (!desktopActive || !ShowHelp) return;
-        if (health != null && health.IsDead) return; // menu de réapparition à l'écran
+        if (health != null && health.IsDead) return; // respawn menu is on screen
         var center = new Rect(Screen.width / 2f - 10f, Screen.height / 2f - 12f, 20f, 24f);
         GUI.Label(center, "+");
         GUI.Label(new Rect(10, 10, 800, 60),

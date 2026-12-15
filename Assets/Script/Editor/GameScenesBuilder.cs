@@ -5,17 +5,21 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Menu "Jeu" de l'éditeur :
-///   - Créer la scène Menu principal : copie TestArena (pour garder le rig PC/VR réglé), enlève la map,
-///     ajoute un sol et le MainMenu.
-///   - Mettre à jour les Build Settings : MainMenu en premier (c'est la scène lancée au démarrage du jeu).
+/// Editor "Jeu" menu and shared scene-building helpers.
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>"Créer la scène Menu principal": copies TestArena (to keep the configured PC/VR rig), removes its map,
+/// then adds a floor and the <see cref="MainMenu"/>.</item>
+/// <item>"Mettre à jour les Build Settings": puts MainMenu first (it is the scene launched when the game starts).</item>
+/// </list>
+/// </remarks>
 public static class GameScenesBuilder
 {
     private const string RigSourceScene = "Assets/Scenes/TestArena.unity";
     private const string RigSourceMapRoot = "Aire_Essais";
 
-    /// <summary>Scènes du jeu, dans l'ordre des Build Settings (la première est lancée au démarrage).</summary>
+    /// <summary>Game scenes, in Build Settings order (the first one is launched at startup).</summary>
     public static readonly string[] GameScenes =
     {
         GameSession.MainMenuScene,
@@ -24,6 +28,7 @@ public static class GameScenesBuilder
         "Assets/Scenes/TestArena.unity",
     };
 
+    // Menu wrapper: asks for confirmation before overwriting an existing scene and lets the user save pending changes.
     [MenuItem("Jeu/Créer la scène Menu principal")]
     private static void BuildMainMenuMenu()
     {
@@ -34,6 +39,11 @@ public static class GameScenesBuilder
         BuildMainMenu();
     }
 
+    /// <summary>
+    /// Builds the MainMenu scene from a copy of the rig scene: adds a 20 x 20 m floor and a <see cref="MainMenu"/>
+    /// whose head reference is wired to the player's camera, then saves it and updates the build settings.
+    /// </summary>
+    /// <remarks>Does not prompt the user; any existing MainMenu scene is overwritten.</remarks>
     public static void BuildMainMenu()
     {
         var scene = CopyRigScene(GameSession.MainMenuScene);
@@ -60,7 +70,12 @@ public static class GameScenesBuilder
         Debug.Log("[GameScenesBuilder] Scène MainMenu créée.");
     }
 
-    /// <summary>Copie la scène source (rig + lumière + GameManager), l'ouvre et retire sa map.</summary>
+    /// <summary>
+    /// Copies the source scene (player rig, lighting, GameManager) to <paramref name="targetPath"/>, opens it,
+    /// removes its map root and resets the rig to the origin.
+    /// </summary>
+    /// <param name="targetPath">Asset path of the scene to create; an existing scene at this path is deleted first.</param>
+    /// <returns>The opened scene, or an invalid (default) scene if the copy failed.</returns>
     public static UnityEngine.SceneManagement.Scene CopyRigScene(string targetPath)
     {
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(targetPath) != null) AssetDatabase.DeleteAsset(targetPath);
@@ -77,6 +92,8 @@ public static class GameScenesBuilder
         return scene;
     }
 
+    /// <summary>Finds the player's head transform (CenterEyeAnchor under the climbing rig).</summary>
+    /// <returns>The CenterEyeAnchor, or the main camera's transform if there is no rig, or null if neither exists.</returns>
     public static Transform FindHead()
     {
         var rig = Object.FindFirstObjectByType<ClimbingLocomotion>();
@@ -85,9 +102,10 @@ public static class GameScenesBuilder
     }
 
     /// <summary>
-    /// Règle les objets de départ du joueur de la scène ouverte (noms des prefabs Item_xxx,
-    /// ex : "Marteau"). Le premier est sélectionné au lancement.
+    /// Sets the starting items of the player's <see cref="PlayerInventory"/> in the open scene.
+    /// The first item is selected when the game starts.
     /// </summary>
+    /// <param name="itemNames">Item prefab name suffixes, i.e. "Item_xxx" prefabs (e.g. "Marteau"). Unknown names are skipped with a warning.</param>
     public static void SetStartingItems(params string[] itemNames)
     {
         var inv = Object.FindFirstObjectByType<PlayerInventory>();
@@ -106,6 +124,10 @@ public static class GameScenesBuilder
         EditorSceneManager.MarkSceneDirty(inv.gameObject.scene);
     }
 
+    /// <summary>
+    /// Writes the Build Settings scene list: the existing <see cref="GameScenes"/> first, in order,
+    /// followed by any other scenes that were already listed.
+    /// </summary>
     [MenuItem("Jeu/Mettre à jour les Build Settings")]
     public static void UpdateBuildSettings()
     {
@@ -113,7 +135,7 @@ public static class GameScenesBuilder
         foreach (var path in GameScenes)
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
                 list.Add(new EditorBuildSettingsScene(path, true));
-        // On garde les autres scènes déjà présentes, après celles du jeu.
+        // Keep the other scenes already present, after the game scenes.
         foreach (var s in EditorBuildSettings.scenes)
             if (!list.Any(x => x.path == s.path)) list.Add(s);
         EditorBuildSettings.scenes = list.ToArray();

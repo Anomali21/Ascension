@@ -1,50 +1,56 @@
 using UnityEngine;
 
 /// <summary>
-/// MONSTRE VOLANT : tourne autour du joueur, prend son élan, puis fonce sur sa tête.
-/// S'il le touche, les mains du joueur perdent de l'endurance (voir Monster.staminaDamage).
-///
-/// Cycle :  Repos (flotte près de son point de départ)
-///      ->  Chasse (le joueur est assez près : il vient tourner autour de lui)
-///      ->  Élan (s'arrête et tremble : c'est le signal pour se préparer !)
-///      ->  Piqué (fonce là où était la tête)
-///      ->  Recul (s'éloigne un moment, puis recommence)
-/// Un coup (marteau, barre) l'étourdit et le fait reculer.
+/// Flying monster: circles around the player, winds up, then dives at the player's head.
+/// On contact, the player's hands lose stamina (see <c>Monster.staminaDamage</c>).
 /// </summary>
+/// <remarks>
+/// State cycle:
+/// <list type="bullet">
+///   <item><b>Idle</b>: hovers around its spawn point.</item>
+///   <item><b>Chase</b>: the player has been spotted; it orbits around the player's head.</item>
+///   <item><b>Windup</b>: stops and shakes. This is the player's cue to get ready!</item>
+///   <item><b>Dive</b>: charges at where the head was when the windup ended.</item>
+///   <item><b>Retreat</b>: backs away for a while, then starts chasing again.</item>
+/// </list>
+/// A hit (hammer, bar) stuns it and makes it retreat. Its movement collides with walls and is clamped to its zone.
+/// </remarks>
 public class FlyingMonster : Monster
 {
     private enum State { Idle, Chase, Windup, Dive, Retreat }
 
-    [Header("Vol")]
+    [Header("Flight")]
     [SerializeField] private float flySpeed = 3f;
-    [Tooltip("Distance à laquelle il tourne autour du joueur avant d'attaquer.\n" +
-             "Garder < 1,3 m : sinon le marteau ne peut pas l'atteindre.")]
+    [Tooltip("Distance at which it circles the player before attacking.\n" +
+             "Keep below 1.3 m, otherwise the hammer cannot reach it.")]
     [SerializeField] private float orbitDistance = 1.1f;
-    [Tooltip("Hauteur au-dessus des yeux pendant qu'il tourne (m).")]
+    [Tooltip("Height above eye level while circling (m).")]
     [SerializeField] private float orbitHeight = 0.2f;
-    [Tooltip("Vitesse de rotation autour du joueur (degrés / seconde).")]
+    [Tooltip("Rotation speed around the player (degrees / second).")]
     [SerializeField] private float orbitSpeed = 40f;
-    [Tooltip("Accélération : plus grand = virages plus secs.")]
+    [Tooltip("Acceleration: higher = sharper turns.")]
     [SerializeField] private float steering = 4f;
 
-    [Header("Attaque")]
-    [Tooltip("Temps passé à tourner autour avant d'attaquer (secondes, au hasard entre min et max).")]
+    [Header("Attack")]
+    [Tooltip("Time spent circling before attacking (seconds, random between min and max).")]
     [SerializeField] private Vector2 timeBeforeAttack = new Vector2(2f, 4f);
     [SerializeField] private float windupTime = 0.6f;
     [SerializeField] private float diveSpeed = 9f;
     [SerializeField] private float maxDiveTime = 1.2f;
-    [Tooltip("Distance à la tête (ou à une main) qui compte comme un coup.")]
+    [Tooltip("Distance to the head (or to a hand) that counts as a hit.")]
     [SerializeField] private float hitDistance = 0.5f;
     [SerializeField] private float retreatTime = 1.5f;
-    [Tooltip("Temps étourdi après avoir reçu un coup.")]
+    [Tooltip("Time spent stunned after being hit.")]
     [SerializeField] private float stunTime = 1f;
 
-    [Header("Visuel (optionnel)")]
-    [Tooltip("Les ailes : elles battent automatiquement (rotation autour de leur axe Z local).")]
+    [Header("Visuals (optional)")]
+    [Tooltip("The wings: they flap automatically (rotation around their local Z axis).")]
     [SerializeField] private Transform[] wings;
     [SerializeField] private float flapSpeed = 14f;
     [SerializeField] private float flapAngle = 35f;
 
+    /// <inheritdoc/>
+    /// <remarks>Always true: a flying monster moves freely and must not pass through walls.</remarks>
     protected override bool CollidesWithWalls => true;
 
     private State state = State.Idle;
@@ -55,6 +61,7 @@ public class FlyingMonster : Monster
     private float orbitAngle;
     private bool hitThisDive;
 
+    /// <summary>Records the home position and randomises the starting orbit angle.</summary>
     protected override void Start()
     {
         base.Start();
@@ -62,6 +69,7 @@ public class FlyingMonster : Monster
         orbitAngle = Random.Range(0f, 360f);
     }
 
+    /// <summary>Runs the state machine, then moves (wall-aware, zone-clamped), orients and animates the wings.</summary>
     protected override void Update()
     {
         base.Update();
@@ -78,31 +86,31 @@ public class FlyingMonster : Monster
             case State.Retreat: UpdateRetreat(); break;
         }
 
-        // Avance sans traverser les murs, et sans sortir de sa zone.
+        // Move without passing through walls or leaving its zone.
         transform.position = ClampToZone(MoveWithCollision(transform.position, velocity * dt, ref velocity));
         FaceMovement(dt);
         FlapWings();
     }
 
     // ------------------------------------------------------------------
-    //  États
+    //  States
     // ------------------------------------------------------------------
 
     private void UpdateIdle()
     {
-        // Flotte doucement autour de son point de départ.
+        // Gently hovers along a loop around its home position.
         Vector3 bob = home + new Vector3(Mathf.Sin(Time.time * 0.7f), Mathf.Sin(Time.time * 1.3f) * 0.3f, Mathf.Cos(Time.time * 0.7f)) * 0.8f;
         Steer((bob - transform.position) * 1.5f, flySpeed * 0.5f);
 
-        // Il voit le joueur (portée de vue, ligne de vue, même zone : voir Monster).
+        // It sees the player (view range, line of sight, same zone: see Monster).
         if (HasTarget) Enter(State.Chase, Random.Range(timeBeforeAttack.x, timeBeforeAttack.y));
     }
 
     private void UpdateChase(float dt)
     {
-        if (!HasTarget) { Enter(State.Idle, 0f); return; } // perdu de vue : il rentre chez lui
+        if (!HasTarget) { Enter(State.Idle, 0f); return; } // lost sight: go back home
 
-        // Tourne autour de la tête du joueur, un peu au-dessus.
+        // Circle around the player's head, slightly above it.
         orbitAngle += orbitSpeed * dt;
         Vector3 offset = Quaternion.Euler(0f, orbitAngle, 0f) * Vector3.forward * orbitDistance + Vector3.up * orbitHeight;
         Steer((PlayerHead.position + offset - transform.position) * 2f, flySpeed);
@@ -112,12 +120,13 @@ public class FlyingMonster : Monster
 
     private void UpdateWindup()
     {
-        // Freine et tremble : le joueur voit qu'il va attaquer.
+        // Brake and shake: telegraphs the attack to the player.
         velocity = Vector3.Lerp(velocity, Vector3.zero, 8f * Time.deltaTime);
         velocity += Random.insideUnitSphere * 0.6f;
 
         if (stateTimer <= 0f)
         {
+            // The target is locked now, so the player can dodge by moving their head.
             diveTarget = PlayerHead != null ? PlayerHead.position : transform.position;
             hitThisDive = false;
             Enter(State.Dive, maxDiveTime);
@@ -136,13 +145,13 @@ public class FlyingMonster : Monster
             Enter(State.Retreat, retreatTime);
             return;
         }
-        // Raté (arrivé au point visé, ou trop long) : il recule et recommencera.
+        // Missed (reached the target point, or took too long): back off and try again later.
         if (toTarget.magnitude < 0.2f || stateTimer <= 0f) Enter(State.Retreat, retreatTime);
     }
 
     private void UpdateRetreat()
     {
-        // S'éloigne du joueur, vers le haut.
+        // Move away from the player, and upwards.
         if (PlayerHead != null)
         {
             Vector3 away = (transform.position - PlayerHead.position).normalized + Vector3.up * 0.5f;
@@ -151,15 +160,16 @@ public class FlyingMonster : Monster
         if (stateTimer <= 0f) Enter(State.Chase, Random.Range(timeBeforeAttack.x, timeBeforeAttack.y));
     }
 
+    /// <summary>Stuns the monster: cancels its current action and makes it retreat for <c>stunTime</c>.</summary>
     protected override void OnHurt()
     {
-        // Touché : étourdi, il recule (la poussée du coup est gérée par Monster).
+        // Hit: stunned, it backs off (the knockback itself is handled by Monster).
         velocity = Vector3.zero;
         Enter(State.Retreat, stunTime);
     }
 
     // ------------------------------------------------------------------
-    //  Utilitaires
+    //  Helpers
     // ------------------------------------------------------------------
 
     private void Enter(State newState, float duration)
@@ -173,13 +183,13 @@ public class FlyingMonster : Monster
     {
         if (PlayerHead == null) return false;
         if (Vector3.Distance(transform.position, PlayerHead.position) < hitDistance) return true;
-        // Les mains comptent aussi (un monstre qui fonce sur la main accrochée).
+        // Hands count too (a monster diving into the hand holding a grip).
         foreach (ClimbHand h in Player.GetComponentsInChildren<ClimbHand>())
             if (Vector3.Distance(transform.position, h.transform.position) < hitDistance * 0.7f) return true;
         return false;
     }
 
-    /// <summary>Tourne doucement la vitesse vers "desired" (limitée à maxSpeed).</summary>
+    /// <summary>Smoothly turns the velocity towards <paramref name="desired"/> (clamped to <paramref name="maxSpeed"/>).</summary>
     private void Steer(Vector3 desired, float maxSpeed)
     {
         desired = Vector3.ClampMagnitude(desired, maxSpeed);
@@ -188,11 +198,11 @@ public class FlyingMonster : Monster
 
     private void FaceMovement(float dt)
     {
-        // Regarde le joueur quand il tourne autour / prend son élan, sinon regarde où il va.
+        // Look at the player while circling / winding up; otherwise look where it is going.
         Vector3 look = (state == State.Chase || state == State.Windup) && PlayerHead != null
             ? PlayerHead.position - transform.position
             : velocity;
-        look.y *= 0.5f;
+        look.y *= 0.5f; // limit pitch so it does not point straight up/down
         if (look.sqrMagnitude > 0.001f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look), 6f * dt);
     }
@@ -200,12 +210,12 @@ public class FlyingMonster : Monster
     private void FlapWings()
     {
         if (wings == null) return;
-        float speed = state == State.Dive ? flapSpeed * 0.3f : flapSpeed; // ailes repliées en piqué
+        float speed = state == State.Dive ? flapSpeed * 0.3f : flapSpeed; // wings mostly folded during a dive
         float angle = Mathf.Sin(Time.time * speed) * flapAngle;
         for (int i = 0; i < wings.Length; i++)
         {
             if (wings[i] == null) continue;
-            float side = i % 2 == 0 ? 1f : -1f; // une aile sur deux en miroir
+            float side = i % 2 == 0 ? 1f : -1f; // every other wing is mirrored
             wings[i].localRotation = Quaternion.Euler(0f, 0f, angle * side);
         }
     }

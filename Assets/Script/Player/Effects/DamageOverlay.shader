@@ -1,12 +1,13 @@
-// Shader des effets d'écran (mains noires, sang, flash, fondu au noir).
-// Il s'affiche PAR-DESSUS tout (ZTest Always) et marche en VR (macros "stereo" pour les deux yeux).
+// Screen-space damage effect shader (dark hands, blood, red flash, fade to black).
+// Drawn ON TOP of everything (ZTest Always, Overlay queue) and VR-compatible (single-pass "stereo"
+// instancing macros for both eyes). Used by PlayerDamageEffects on camera-facing quads.
 //
-// La texture est lue ainsi :
-//   R = luminosité (multipliée par _Color)
-//   G = "ordre d'apparition" : un pixel n'est visible que si G <= _Reveal
-//       -> en animant _Reveal de 0 à 1, les mains "rampent" depuis les bords, le sang "coule" vers le bas.
-//   A = transparence
-// _Alpha fait disparaître l'ensemble.
+// Texture channel layout:
+//   R = brightness (multiplied by _Color)
+//   G = "reveal order": a pixel is only visible once _Reveal reaches G (soft edge of width _Softness)
+//       -> animating _Reveal from 0 to 1 makes the hands "creep" in from the edges and the blood "run" down.
+//   A = opacity
+// _Alpha fades the whole overlay out.
 Shader "Climbing/DamageOverlay"
 {
     Properties
@@ -67,7 +68,7 @@ Shader "Climbing/DamageOverlay"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 fixed4 t = tex2D(_MainTex, i.uv);
-                // Visible seulement si l'ordre d'apparition (G) est atteint par _Reveal.
+                // Visible only once the reveal order (G) is reached by _Reveal; ramps from 0 to 1 over _Softness below it.
                 float shown = saturate((_Reveal - t.g) / _Softness + 1.0);
                 fixed4 c;
                 c.rgb = _Color.rgb * t.r;

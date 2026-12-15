@@ -1,20 +1,30 @@
 using UnityEngine;
 
-/// <summary>Petits outils pour poser un modèle Blender (FBX) dans le jeu.</summary>
+/// <summary>Small helpers for placing Blender (FBX) models in the game.</summary>
 public static class ModelUtil
 {
     /// <summary>
-    /// Crée une copie du modèle sous "parent", sans colliders (ce sont les scripts qui gèrent les collisions).
+    /// Instantiates a copy of the model under <paramref name="parent"/> and strips all its colliders
+    /// (collisions are handled by the gameplay scripts, not by the imported mesh).
     /// </summary>
+    /// <param name="model">Model asset or prefab to copy.</param>
+    /// <param name="parent">Parent transform (local transform is kept).</param>
+    /// <param name="name">Name given to the instance.</param>
+    /// <returns>The new instance.</returns>
     public static GameObject Spawn(GameObject model, Transform parent, string name)
     {
         GameObject m = Object.Instantiate(model, parent, false);
         m.name = name;
+        // DestroyImmediate so the colliders do not linger for one frame.
         foreach (Collider c in m.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         return m;
     }
 
-    /// <summary>Boîte qui entoure tous les meshes du modèle, mesurée dans le repère de sa racine.</summary>
+    /// <summary>
+    /// Bounding box enclosing all meshes of the model, expressed in the root's local space.
+    /// </summary>
+    /// <param name="root">Model root.</param>
+    /// <returns>Local-space bounds (empty bounds at the origin if there is no mesh).</returns>
     public static Bounds LocalBounds(GameObject root)
     {
         Bounds b = new Bounds();
@@ -24,6 +34,7 @@ public static class ModelUtil
             if (mf.sharedMesh == null) continue;
             Bounds mb = mf.sharedMesh.bounds;
             Matrix4x4 toRoot = root.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+            // Transform the 8 corners of each mesh's bounds into root space and encapsulate them.
             for (int i = 0; i < 8; i++)
             {
                 Vector3 corner = mb.center + Vector3.Scale(mb.extents,

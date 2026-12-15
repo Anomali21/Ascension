@@ -1,12 +1,13 @@
 using UnityEngine;
 
 /// <summary>
-/// Tout ce qui peut prendre des coups (monstres...). Le marteau et la barre lancée
-/// cherchent ce composant sur ce qu'ils touchent.
+/// Anything that can take hits (monsters...). The hammer and the thrown bar look for this
+/// component (via <c>GetComponentInParent</c>) on whatever they hit.
 /// </summary>
 public interface IDamageable
 {
-    /// <param name="amount">Dégâts.</param>
-    /// <param name="push">Poussée (direction × force) à appliquer à la cible.</param>
+    /// <summary>Applies damage and a knockback impulse.</summary>
+    /// <param name="amount">Damage amount.</param>
+    /// <param name="push">Knockback (direction × force) to apply to the target.</param>
     void TakeDamage(int amount, Vector3 push);
 }

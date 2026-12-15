@@ -2,31 +2,34 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// OBJET À RAMASSER posé dans le monde.
-/// Son visuel (modèle 3D, sinon son image, sinon un petit cube) est POSÉ AU SOL sous le point de ramassage,
-/// sur un petit disque lumineux de la couleur de l'objet pour qu'on le repère dans le noir.
-/// Pour le ramasser : approcher une main et SERRER LE GRIP (comme pour attraper une prise).
-/// L'objet est alors ajouté à l'inventaire (ou ses charges s'ajoutent s'il l'a déjà).
-/// C'est ClimbHand qui appelle TryPickupWith au moment où le grip est serré.
+/// An item pickup placed in the world.
 /// </summary>
+/// <remarks>
+/// Its visual (a hand-placed child, else the item's 3D model, else its icon, else a small cube) is laid ON THE
+/// GROUND below the pickup point, on a small glowing disc in the item's color so it can be spotted in the dark.
+/// To pick it up, bring a hand close to it and SQUEEZE THE GRIP (same gesture as grabbing a hold).
+/// <see cref="ClimbHand"/> calls <see cref="TryPickupWith"/> when the grip is squeezed; the item is then
+/// added to the <see cref="PlayerInventory"/> (or its charges are added if the player already owns it).
+/// Note that a hand holding an item cannot grab holds; picking up does not equip the item.
+/// </remarks>
 public class ItemPickup : MonoBehaviour
 {
-    [Tooltip("Le prefab de l'objet (Item_Piton, Item_Jet...).")]
+    [Tooltip("The item prefab (Item_Piton, Item_Jet...).")]
     [SerializeField] private Item itemPrefab;
-    [Tooltip("Charges ajoutées si le joueur a déjà cet objet (0 = celles du prefab).")]
+    [Tooltip("Charges added if the player already owns this item (0 = the prefab's charges).")]
     [SerializeField] private int amount = 0;
-    [Tooltip("Distance main -> objet (au sol) pour pouvoir l'attraper (m).")]
+    [Tooltip("Hand-to-item (ground point) distance within which the item can be grabbed (m).")]
     [SerializeField] private float pickupRadius = 0.6f;
-    [Tooltip("Réapparaît après ce délai (secondes). Négatif = une seule fois.")]
+    [Tooltip("Respawns after this delay (seconds). Negative = one-time pickup (destroyed when collected).")]
     [SerializeField] private float respawnDelay = 20f;
 
-    [Header("Visuel")]
-    [Tooltip("Taille du modèle / de l'image posé au sol (m).")]
+    [Header("Visual")]
+    [Tooltip("Size of the model / image laid on the ground (m).")]
     [SerializeField] private float visualSize = 0.35f;
-    [Tooltip("Hauteur max où on cherche le sol sous le point de ramassage (m).")]
+    [Tooltip("Maximum distance searched downward for the ground below the pickup point (m).")]
     [SerializeField] private float groundSearch = 4f;
 
-    // Tous les objets à ramasser actifs (pour que les mains les trouvent vite).
+    // Registry of all enabled pickups, so hands can find the nearest one quickly without physics queries.
     private static readonly List<ItemPickup> all = new List<ItemPickup>();
 
     private PlayerInventory inventory;
@@ -35,10 +38,10 @@ public class ItemPickup : MonoBehaviour
     private Vector3 groundPoint;
     private float availableAt;
 
-    /// <summary>Peut-on le ramasser maintenant (pas en attente de réapparition) ?</summary>
+    /// <summary>Can it be picked up right now (not waiting to respawn, and has an item)?</summary>
     public bool Available => Time.time >= availableAt && itemPrefab != null;
 
-    /// <summary>Point (au sol) où se trouve l'objet.</summary>
+    /// <summary>World point (on the ground) where the item lies; pickup distance is measured from here.</summary>
     public Vector3 GroundPoint => groundPoint;
 
     private void OnEnable() { if (!all.Contains(this)) all.Add(this); }
@@ -57,20 +60,22 @@ public class ItemPickup : MonoBehaviour
         if (visual != null && visual.gameObject.activeSelf != available) visual.gameObject.SetActive(available);
         if (glowMat != null && available)
         {
-            // Le disque "respire" doucement pour attirer l'œil.
+            // The disc gently "breathes" to catch the eye.
             Color c = itemPrefab != null ? itemPrefab.Color : Color.white;
             glowMat.color = c * Mathf.Lerp(0.45f, 1f, 0.5f + 0.5f * Mathf.Sin(Time.time * 2.5f));
         }
     }
 
     // ------------------------------------------------------------------
-    //  Ramassage à la main
+    //  Hand pickup
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Appelé par une main qui vient de serrer le grip : ramasse l'objet disponible le plus proche
-    /// à portée de cette main. Renvoie vrai si un objet a été ramassé.
+    /// Called by a hand that has just squeezed its grip: collects the nearest available pickup
+    /// within reach of that hand.
     /// </summary>
+    /// <param name="hand">The hand component (its position is used).</param>
+    /// <returns>True if an item was picked up (the hand should then not try to grab a hold).</returns>
     public static bool TryPickupWith(Component hand)
     {
         if (hand == null) return false;
@@ -86,6 +91,7 @@ public class ItemPickup : MonoBehaviour
         return best != null && best.Collect();
     }
 
+    /// <summary>Adds the item to the inventory, then either destroys the pickup or schedules its respawn.</summary>
     private bool Collect()
     {
         if (inventory == null) inventory = FindFirstObjectByType<PlayerInventory>();
@@ -99,10 +105,13 @@ public class ItemPickup : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Visuel posé au sol
+    //  Ground visual
     // ------------------------------------------------------------------
 
-    /// <summary>Le sol sous le point de ramassage (ignore les triggers, le joueur et les prises).</summary>
+    /// <summary>
+    /// Finds the ground below the pickup point (ignores triggers, the player, holds and this pickup's own children).
+    /// Falls back to the pickup's own position when nothing is found.
+    /// </summary>
     private Vector3 FindGround()
     {
         Vector3 from = transform.position + Vector3.up * 0.1f;
@@ -119,12 +128,13 @@ public class ItemPickup : MonoBehaviour
     }
 
     /// <summary>
-    /// Ce qui est posé au sol, dans cet ordre :
-    /// un enfant déjà placé à la main > le modèle 3D de l'objet > son image (Icon) > un petit cube coloré.
+    /// Builds what is laid on the ground, in order of priority:
+    /// a child already placed by hand > the item's 3D model > its image (Icon) > a small colored cube.
+    /// A glowing disc is always added underneath.
     /// </summary>
     private Transform CreateVisual()
     {
-        // Les anciennes étiquettes de texte ne servent plus.
+        // Legacy text labels are no longer used: remove them.
         foreach (TextMesh tm in GetComponentsInChildren<TextMesh>(true)) Destroy(tm.gameObject);
 
         var root = new GameObject("PickupVisual").transform;
@@ -134,6 +144,7 @@ public class ItemPickup : MonoBehaviour
 
         CreateGlowDisc(root);
 
+        // First hand-placed child that is not a (legacy) text label.
         Transform custom = null;
         foreach (Transform child in transform)
             if (child != root && child.GetComponentInChildren<TextMesh>(true) == null) { custom = child; break; }
@@ -155,7 +166,7 @@ public class ItemPickup : MonoBehaviour
         return root;
     }
 
-    /// <summary>Le modèle 3D, couché au sol (sa plus grande longueur à l'horizontale).</summary>
+    /// <summary>The 3D model, scaled to <c>visualSize</c> and lying on the ground (longest dimension horizontal).</summary>
     private void CreateModelVisual(GameObject model, Transform root)
     {
         GameObject m = ModelUtil.Spawn(model, root, "Model");
@@ -163,16 +174,16 @@ public class ItemPickup : MonoBehaviour
         float biggest = Mathf.Max(b.size.x, b.size.y, b.size.z);
         float scale = biggest > 0.0001f ? visualSize / biggest : 1f;
         m.transform.localScale = Vector3.one * scale;
-        // Si le modèle est "debout" (plus haut que large), on le couche.
+        // If the model is "standing" (taller than wide), lay it down.
         if (b.size.y >= b.size.x && b.size.y >= b.size.z) m.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
 
-        // Pose le bas du modèle sur le sol.
+        // Rest the bottom of the model on the ground, centered horizontally on the ground point.
         Bounds w = WorldBounds(m);
         m.transform.position += Vector3.up * (groundPoint.y + 0.015f - w.min.y)
                               + new Vector3(groundPoint.x - w.center.x, 0f, groundPoint.z - w.center.z);
     }
 
-    /// <summary>L'image de l'objet, à plat sur le sol (face vers le haut).</summary>
+    /// <summary>The item's image, lying flat on the ground (facing up).</summary>
     private void CreateSpriteVisual(Sprite sprite, Transform root)
     {
         var go = new GameObject("Image");
@@ -186,7 +197,7 @@ public class ItemPickup : MonoBehaviour
         go.transform.localScale = Vector3.one * (biggest > 0.0001f ? visualSize / biggest : 1f);
     }
 
-    /// <summary>Petit disque lumineux (non éclairé = visible dans le noir) de la couleur de l'objet.</summary>
+    /// <summary>Small glowing disc in the item's color (unlit, so it stays visible in the dark).</summary>
     private void CreateGlowDisc(Transform root)
     {
         GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -197,12 +208,13 @@ public class ItemPickup : MonoBehaviour
         disc.transform.localScale = new Vector3(visualSize * 1.4f, 0.002f, visualSize * 1.4f);
         var r = disc.GetComponent<Renderer>();
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        // Matériau "Unlit" rangé dans Resources : toujours inclus dans le build.
+        // Unlit material stored in Resources so it is always included in the build.
         Material template = Resources.Load<Material>("M_PickupGlow");
         if (template != null) { glowMat = new Material(template); r.sharedMaterial = glowMat; }
         else glowMat = r.material;
     }
 
+    /// <summary>World-space bounds enclosing all renderers under <paramref name="go"/>.</summary>
     private static Bounds WorldBounds(GameObject go)
     {
         Renderer[] rs = go.GetComponentsInChildren<Renderer>();
@@ -214,6 +226,7 @@ public class ItemPickup : MonoBehaviour
 
     private void OnDrawGizmos()
     {
+        // Pickup radius, drawn around the ground point at runtime (the pickup position in edit mode).
         Gizmos.color = itemPrefab != null ? itemPrefab.Color : Color.white;
         Gizmos.DrawWireSphere(Application.isPlaying ? groundPoint : transform.position, pickupRadius);
     }

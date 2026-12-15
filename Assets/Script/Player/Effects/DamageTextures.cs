@@ -1,34 +1,47 @@
 using UnityEngine;
 
 /// <summary>
-/// FABRIQUE LES TEXTURES DES EFFETS PAR CODE (pas besoin d'images au départ).
-///
-/// Convention (lue par le shader Climbing/DamageOverlay) :
-///   R = luminosité, G = ordre d'apparition (0 = d'abord, 1 = en dernier), A = transparence.
-///
-/// Les formes sont dessinées avec des "distances" : pour chaque pixel on calcule à quelle distance
-/// il est d'une forme (doigt = segment épais, paume = cercle). Distance 0 = dedans.
+/// Procedurally generates the damage-effect textures in code (no source images needed).
 /// </summary>
+/// <remarks>
+/// <para>
+/// Channel convention (read by the <c>Climbing/DamageOverlay</c> shader):
+/// R = brightness, G = reveal order (0 = appears first, 1 = appears last), A = opacity.
+/// </para>
+/// <para>
+/// Shapes are drawn with signed distance fields: for each pixel, the distance to a shape is computed
+/// (finger = thick segment/capsule, palm = circle). Distance &lt;= 0 means inside.
+/// Textures are created in linear space so G keeps its exact value. Used by <see cref="PlayerDamageEffects"/>.
+/// </para>
+/// </remarks>
 public static class DamageTextures
 {
     // ------------------------------------------------------------------
-    //  Mains noires qui entrent par les bords
+    //  Dark hands creeping in from the screen edges
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Generates the "dark hands" texture: six clawed hands reaching in from the left, right and bottom edges,
+    /// plus a faint dark veil along all edges.
+    /// </summary>
+    /// <param name="width">Texture width in pixels.</param>
+    /// <param name="height">Texture height in pixels.</param>
+    /// <param name="seed">Random seed (same seed = same hands).</param>
+    /// <returns>A linear RGBA32 texture following the R/G/A convention above.</returns>
     public static Texture2D Hands(int width, int height, int seed)
     {
         var rng = new System.Random(seed);
-        float aspect = (float)width / height; // pour que les doigts ne soient pas étirés
+        float aspect = (float)width / height; // so fingers are not stretched
 
-        // Chaque main : point d'entrée sur un bord (uv) + direction vers le centre + taille.
+        // Each hand: entry point on an edge (uv) + direction toward the center (degrees) + size.
         var hands = new[]
         {
-            NewHand(0f, 0.30f, 15f, 1.00f, rng),   // bord gauche, en bas
-            NewHand(0f, 0.75f, -20f, 0.85f, rng),  // bord gauche, en haut
-            NewHand(1f, 0.35f, 170f, 0.95f, rng),  // bord droit, en bas
-            NewHand(1f, 0.80f, 200f, 0.80f, rng),  // bord droit, en haut
-            NewHand(0.25f, 0f, 75f, 0.90f, rng),   // bas, à gauche
-            NewHand(0.78f, 0f, 105f, 0.85f, rng),  // bas, à droite
+            NewHand(0f, 0.30f, 15f, 1.00f, rng),   // left edge, low
+            NewHand(0f, 0.75f, -20f, 0.85f, rng),  // left edge, high
+            NewHand(1f, 0.35f, 170f, 0.95f, rng),  // right edge, low
+            NewHand(1f, 0.80f, 200f, 0.80f, rng),  // right edge, high
+            NewHand(0.25f, 0f, 75f, 0.90f, rng),   // bottom, left
+            NewHand(0.78f, 0f, 105f, 0.85f, rng),  // bottom, right
         };
 
         var px = new Color[width * height];
@@ -44,11 +57,11 @@ public static class DamageTextures
                 if (a > bestAlpha)
                 {
                     bestAlpha = a;
-                    // Ordre d'apparition = distance au bord le long de la main : le bout des doigts arrive en dernier.
+                    // Reveal order = distance from the edge along the hand: fingertips appear last.
                     order = Mathf.Clamp01(Vector2.Dot(p - h.edge, h.dir) / h.length);
                 }
             }
-            // Un léger voile sombre près des bords, même entre les mains.
+            // A faint dark veil near the edges, even between the hands.
             float edge = Mathf.Min(Mathf.Min(p.x, aspect - p.x) / aspect, Mathf.Min(p.y, 1f - p.y));
             float veil = (1f - Smooth(0f, 0.12f, edge)) * 0.55f;
             if (veil > bestAlpha) { bestAlpha = veil; order = Mathf.Clamp01(edge / 0.12f) * 0.3f; }
@@ -58,6 +71,7 @@ public static class DamageTextures
         return Make(px, width, height, "Mains (générées)");
     }
 
+    /// <summary>Geometry of one procedural hand, in aspect-corrected UV space (x in [0, aspect], y in [0, 1]).</summary>
     private class Hand
     {
         public Vector2 edge, dir, palm;
@@ -65,12 +79,13 @@ public static class DamageTextures
         public Vector2[] fingerStart, fingerEnd, fingerMid;
         public float[] fingerWidth;
 
+        /// <summary>Signed distance from <paramref name="p"/> to the hand (palm circle + finger capsules).</summary>
         public float Distance(Vector2 p, float aspect)
         {
             float d = (p - palm).magnitude - palmRadius;
             for (int i = 0; i < fingerStart.Length; i++)
             {
-                // Doigt en 2 segments (phalanges), un peu courbé, qui s'affine vers la griffe.
+                // Finger made of 2 segments (phalanges), slightly bent, tapering toward the claw.
                 d = Mathf.Min(d, Capsule(p, fingerStart[i], fingerMid[i], fingerWidth[i]));
                 d = Mathf.Min(d, Capsule(p, fingerMid[i], fingerEnd[i], fingerWidth[i] * 0.55f));
             }
@@ -78,8 +93,10 @@ public static class DamageTextures
         }
     }
 
+    /// <summary>Builds a hand entering from edge point (u, v), pointing at <paramref name="angleDeg"/>, with randomized fingers.</summary>
     private static Hand NewHand(float u, float v, float angleDeg, float size, System.Random rng)
     {
+        // Assumes a 16:9 texture (the caller's aspect is not passed in).
         float aspect = 16f / 9f;
         var h = new Hand();
         h.edge = new Vector2(u * aspect, v);
@@ -88,7 +105,7 @@ public static class DamageTextures
         Vector2 side = new Vector2(-h.dir.y, h.dir.x);
 
         h.palmRadius = 0.1f * size;
-        h.palm = h.edge + h.dir * (0.09f * size);       // la paume dépasse un peu du bord
+        h.palm = h.edge + h.dir * (0.09f * size);       // the palm sticks out slightly past the edge
         int fingers = 5;
         h.fingerStart = new Vector2[fingers]; h.fingerMid = new Vector2[fingers];
         h.fingerEnd = new Vector2[fingers]; h.fingerWidth = new float[fingers];
@@ -98,9 +115,9 @@ public static class DamageTextures
             bool thumb = i == 0;
             float spread = Mathf.Lerp(-1.1f, 0.45f, i / (fingers - 1f)) + (float)(rng.NextDouble() - 0.5) * 0.15f;
             Vector2 fdir = (h.dir * Mathf.Cos(spread) + side * Mathf.Sin(spread)).normalized;
-            float len = (thumb ? 0.12f : 0.2f + (float)rng.NextDouble() * 0.09f) * size; // longs doigts maigres
+            float len = (thumb ? 0.12f : 0.2f + (float)rng.NextDouble() * 0.09f) * size; // long, thin fingers
             Vector2 start = h.palm + fdir * h.palmRadius * 0.7f;
-            // Courbure : le milieu du doigt est décalé sur le côté.
+            // Bend: the end segment is deflected sideways.
             float bend = ((float)rng.NextDouble() - 0.5f) * 0.25f;
             Vector2 bentDir = (fdir + side * bend).normalized;
             h.fingerStart[i] = start;
@@ -113,9 +130,17 @@ public static class DamageTextures
     }
 
     // ------------------------------------------------------------------
-    //  Sang qui coule du haut
+    //  Blood dripping from the top
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Generates the blood texture: drips running down from the top edge (with a drop at the end of each)
+    /// and splotches along the top edge. Reveal order goes top to bottom so the blood appears to run.
+    /// </summary>
+    /// <param name="width">Texture width in pixels.</param>
+    /// <param name="height">Texture height in pixels.</param>
+    /// <param name="seed">Random seed (same seed = same drips).</param>
+    /// <returns>A linear RGBA32 texture following the R/G/A convention above.</returns>
     public static Texture2D Blood(int width, int height, int seed)
     {
         var rng = new System.Random(seed);
@@ -123,14 +148,14 @@ public static class DamageTextures
         var x0 = new float[drips]; var len = new float[drips]; var w = new float[drips]; var wob = new float[drips];
         for (int i = 0; i < drips; i++)
         {
-            // Plus de coulures sur les côtés qu'au centre (on garde la vue dégagée).
+            // More drips on the sides than in the center (keeps the view clear).
             float r = (float)rng.NextDouble();
             x0[i] = r < 0.5f ? r * 0.6f : 1f - (r - 0.5f) * 0.6f;
             len[i] = 0.25f + (float)rng.NextDouble() * 0.6f;
             w[i] = 0.003f + (float)rng.NextDouble() * 0.006f;
             wob[i] = (float)rng.NextDouble() * 10f;
         }
-        // Taches le long du bord du haut.
+        // Splotches along the top edge.
         int blobs = 14;
         var bx = new float[blobs]; var br = new float[blobs];
         for (int i = 0; i < blobs; i++) { bx[i] = (float)rng.NextDouble(); br[i] = 0.02f + (float)rng.NextDouble() * 0.05f; }
@@ -139,19 +164,19 @@ public static class DamageTextures
         for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
         {
-            float u = (x + 0.5f) / width, v = (y + 0.5f) / height * 1.08f; // un peu plus bas : le haut est rogné par la marge
-            float down = 1f - v; // 0 en haut de l'écran
+            float u = (x + 0.5f) / width, v = (y + 0.5f) / height * 1.08f; // shifted down a bit: the top is cropped by the margin
+            float down = 1f - v; // 0 at the top of the screen
             float d = 1f;
             float shade = 1f;
             for (int i = 0; i < drips; i++)
             {
                 if (down > len[i] + 0.04f) continue;
                 float t = Mathf.Clamp01(down / len[i]);
-                float cx = x0[i] + Mathf.Sin(down * 25f + wob[i]) * 0.004f;   // petite ondulation
-                float width_i = w[i] * Mathf.Lerp(1.3f, 0.6f, t);              // plus fin en bas
+                float cx = x0[i] + Mathf.Sin(down * 25f + wob[i]) * 0.004f;   // slight wobble
+                float width_i = w[i] * Mathf.Lerp(1.3f, 0.6f, t);              // thinner toward the bottom
                 float dd = Mathf.Abs(u - cx) - width_i;
                 if (down > len[i]) dd = Mathf.Max(dd, down - len[i]);
-                // Grosse goutte au bout de la coulure.
+                // Big drop at the end of the drip.
                 float drop = new Vector2(u - cx, (down - len[i]) * 0.7f).magnitude - w[i] * 1.8f;
                 dd = Mathf.Min(dd, drop);
                 if (dd < d) { d = dd; shade = 0.75f + 0.25f * (1f - Mathf.Abs(u - cx) / (width_i + 0.0001f)); }
@@ -162,16 +187,22 @@ public static class DamageTextures
                 if (dd < d) { d = dd; shade = 0.8f; }
             }
             float a = 1f - Smooth(0f, 0.006f, d);
-            // Ordre d'apparition = de haut en bas : le sang "coule".
+            // Reveal order = top to bottom: the blood "runs".
             px[y * width + x] = new Color(Mathf.Clamp01(shade), Mathf.Clamp01(down / 0.9f), 0f, a);
         }
         return Make(px, width, height, "Sang (généré)");
     }
 
     // ------------------------------------------------------------------
-    //  Vignette (bords sombres / rouges)
+    //  Vignette (dark / red edges)
     // ------------------------------------------------------------------
 
+    /// <summary>
+    /// Generates a square radial vignette: transparent in the center, opaque toward the corners.
+    /// Reveal order (G) is the inverse of opacity, so the outer edges appear first.
+    /// </summary>
+    /// <param name="size">Width and height in pixels.</param>
+    /// <returns>A linear RGBA32 texture following the R/G/A convention above.</returns>
     public static Texture2D Vignette(int size)
     {
         var px = new Color[size * size];
@@ -188,8 +219,8 @@ public static class DamageTextures
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Transition douce de 0 (x &lt;= edge0) à 1 (x &gt;= edge1), comme "smoothstep" dans les shaders.
-    /// Attention : Mathf.SmoothStep de Unity fait autre chose (il interpole ENTRE deux valeurs) !
+    /// Smooth transition from 0 (x &lt;= edge0) to 1 (x &gt;= edge1), like <c>smoothstep</c> in shaders.
+    /// Beware: Unity's <c>Mathf.SmoothStep</c> does something else (it interpolates BETWEEN two values)!
     /// </summary>
     private static float Smooth(float edge0, float edge1, float x)
     {
@@ -197,6 +228,7 @@ public static class DamageTextures
         return t * t * (3f - 2f * t);
     }
 
+    /// <summary>Signed distance from <paramref name="p"/> to a capsule (segment a-b with radius r).</summary>
     private static float Capsule(Vector2 p, Vector2 a, Vector2 b, float r)
     {
         Vector2 pa = p - a, ba = b - a;
@@ -204,9 +236,10 @@ public static class DamageTextures
         return (pa - ba * h).magnitude - r;
     }
 
+    /// <summary>Creates a clamped, bilinear, non-readable texture without mipmaps from the pixel array.</summary>
     private static Texture2D Make(Color[] px, int w, int h, string name)
     {
-        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false, true) // "linear" : G garde sa valeur exacte
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false, true) // "linear": G keeps its exact value
         {
             name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
         };

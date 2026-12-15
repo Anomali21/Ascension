@@ -1,24 +1,34 @@
 using UnityEngine;
 
 /// <summary>
-/// MENU PRINCIPAL, utilisable en PC et en VR (même rig que les autres scènes : OVRCameraRig).
-///
-/// Le menu est un panneau posé DANS LE MONDE, devant les yeux. Si on tourne la tête,
-/// il revient doucement devant le regard (plus confortable en VR qu'un menu collé au visage).
-///
-/// Contrôles : voir MenuInput (PC : molette / Z-S + Entrée ou clic ; VR : stick + gâchette).
-/// Les entrées se règlent dans l'Inspector (texte + action + scène).
+/// Main menu, usable on PC and in VR (same rig as the other scenes: OVRCameraRig).
 /// </summary>
+/// <remarks>
+/// <para>
+/// The menu is a panel placed IN THE WORLD, in front of the eyes. When the player turns their head,
+/// it smoothly comes back in front of their gaze (more comfortable in VR than a head-locked menu).
+/// </para>
+/// <para>
+/// Controls: see <see cref="MenuInput"/> (PC: mouse wheel / Z-S + Enter or click; VR: thumbstick + trigger).
+/// Entries are configured in the Inspector (label + action + scene). The panel is built at runtime from
+/// TextMesh objects and a quad.
+/// </para>
+/// </remarks>
 public class MainMenu : MonoBehaviour
 {
+    /// <summary>What a menu entry does when confirmed.</summary>
     public enum Action { LoadScene, NewCampaign, Quit }
 
+    /// <summary>A menu entry as configured in the Inspector.</summary>
     [System.Serializable]
     public class Entry
     {
+        /// <summary>Text displayed in the menu.</summary>
         public string label;
+        /// <summary>Action performed when the entry is confirmed.</summary>
         public Action action;
-        [Tooltip("Pour LoadScene : chemin de la scène (ex : Assets/Scenes/ClimbingTower.unity).")]
+        /// <summary>Scene asset path, used only by <see cref="Action.LoadScene"/>.</summary>
+        [Tooltip("For LoadScene: scene path (e.g. Assets/Scenes/ClimbingTower.unity).")]
         public string scenePath;
     }
 
@@ -32,23 +42,23 @@ public class MainMenu : MonoBehaviour
     };
 
     [Header("Placement")]
-    [Tooltip("La caméra (CenterEyeAnchor). Si vide : Camera.main.")]
+    [Tooltip("The camera (CenterEyeAnchor). If empty: Camera.main.")]
     [SerializeField] private Transform head;
     [SerializeField] private float distance = 1.6f;
-    [Tooltip("Angle (°) entre le regard et le menu au-delà duquel le menu revient devant.")]
+    [Tooltip("Angle (degrees) between the gaze and the menu beyond which the menu comes back in front.")]
     [SerializeField] private float followAngle = 35f;
     [SerializeField] private float followSpeed = 3f;
 
-    [Header("Apparence")]
+    [Header("Appearance")]
     [SerializeField] private float textSize = 0.013f;
     [SerializeField] private Color titleColor = new Color(0.95f, 0.75f, 0.3f);
     [SerializeField] private Color optionColor = new Color(0.6f, 0.6f, 0.6f);
     [SerializeField] private Color selectedColor = new Color(1f, 0.95f, 0.8f);
     [SerializeField] private Color panelColor = new Color(0.05f, 0.05f, 0.07f);
 
-    [Tooltip("Délai avant d'accepter les entrées (évite de valider avec un clic venu de la scène précédente).")]
+    [Tooltip("Delay before input is accepted (prevents confirming with a click carried over from the previous scene).")]
     [SerializeField] private float inputDelay = 0.5f;
-    [Tooltip("Le joueur ne se déplace pas pendant le menu (Z/S servent à choisir). Regarder autour reste possible.")]
+    [Tooltip("The player cannot move while in the menu (Z/S are used for selection). Looking around remains possible.")]
     [SerializeField] private bool lockPlayer = true;
 
     private ClimbingLocomotion player;
@@ -58,9 +68,10 @@ public class MainMenu : MonoBehaviour
     private Transform menuRoot;
     private TextMesh[] optionTexts;
     private int selected;
-    private bool following = true; // au démarrage, on se place directement devant
+    private bool following = true; // at start-up, place the menu directly in front
     private bool chosen;
 
+    /// <summary>Index of the currently highlighted entry.</summary>
     public int Selected => selected;
 
     private void Start()
@@ -70,7 +81,7 @@ public class MainMenu : MonoBehaviour
         if (player != null)
         {
             playerStart = player.transform.position;
-            // Pas d'interface de jeu dans le menu (inventaire, endurance, aide PC).
+            // No gameplay UI in the menu (inventory, stamina, PC help).
             var hud = player.GetComponent<InventoryDisplay>(); if (hud != null) hud.enabled = false;
             var inv = player.GetComponent<PlayerInventory>(); if (inv != null) inv.enabled = false;
             var desk = player.GetComponent<DesktopClimbSimulator>(); if (desk != null) desk.ShowHelp = false;
@@ -82,7 +93,7 @@ public class MainMenu : MonoBehaviour
     private void LateUpdate()
     {
         if (!lockPlayer || player == null) return;
-        // On remet le rig à sa place (le CharacterController doit être coupé pour être téléporté).
+        // Put the rig back in place (the CharacterController must be disabled to be teleported).
         var cc = player.GetComponent<CharacterController>();
         bool ccOn = cc != null && cc.enabled;
         if (ccOn) cc.enabled = false;
@@ -96,6 +107,7 @@ public class MainMenu : MonoBehaviour
         if (head == null || menuRoot == null) return;
         FollowHead();
 
+        // Keep priming during the start-up delay so held keys/buttons do not fire once it ends.
         if (chosen || Time.timeSinceLevelLoad < inputDelay) { input.Prime(); return; }
         input.Read(out bool up, out bool down, out bool confirm);
         if (up) Select(selected - 1);
@@ -104,16 +116,18 @@ public class MainMenu : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Choix
+    //  Selection
     // ------------------------------------------------------------------
 
+    // Highlights an entry, wrapping around at both ends.
     private void Select(int index)
     {
         selected = (index % entries.Length + entries.Length) % entries.Length;
         Refresh();
     }
 
-    /// <summary>Valide l'entrée n° index.</summary>
+    /// <summary>Executes entry number <paramref name="index"/> (load a scene, start a new campaign, or quit).</summary>
+    /// <param name="index">Index into the configured entries (not range-checked).</param>
     public void Choose(int index)
     {
         Entry e = entries[index];
@@ -132,17 +146,17 @@ public class MainMenu : MonoBehaviour
                 GameSession.Quit();
                 break;
         }
-        chosen = false; // si le chargement a échoué, le menu reste utilisable
+        chosen = false; // if loading failed, the menu stays usable
     }
 
     // ------------------------------------------------------------------
-    //  Placement (suit le regard en douceur)
+    //  Placement (smoothly follows the gaze)
     // ------------------------------------------------------------------
 
     private void FollowHead()
     {
         Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
-        if (forward.sqrMagnitude < 0.001f) forward = Vector3.ProjectOnPlane(head.up, Vector3.up);
+        if (forward.sqrMagnitude < 0.001f) forward = Vector3.ProjectOnPlane(head.up, Vector3.up); // looking straight up/down
         forward.Normalize();
         Vector3 target = head.position + forward * distance;
 
@@ -151,13 +165,14 @@ public class MainMenu : MonoBehaviour
 
         if (following)
         {
+            // The panel is created at the origin: the very first placement snaps instead of lerping.
             bool snap = menuRoot.position == Vector3.zero;
             menuRoot.position = snap ? target : Vector3.Lerp(menuRoot.position, target, followSpeed * Time.deltaTime);
             if (Vector3.Distance(menuRoot.position, target) < 0.02f) following = false;
         }
         else
         {
-            // Garde la bonne hauteur et distance (le joueur peut se lever / s'asseoir en VR).
+            // Keep the right height (the player may stand up / sit down in VR).
             Vector3 p = menuRoot.position;
             p.y = Mathf.Lerp(p.y, head.position.y, followSpeed * Time.deltaTime);
             menuRoot.position = p;
@@ -166,7 +181,7 @@ public class MainMenu : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Affichage
+    //  Display
     // ------------------------------------------------------------------
 
     private void BuildMenu()
@@ -174,7 +189,7 @@ public class MainMenu : MonoBehaviour
         menuRoot = new GameObject("Menu_Principal_Panneau").transform;
         menuRoot.position = Vector3.zero;
 
-        // Fond sombre.
+        // Dark background.
         var panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
         panel.name = "Fond";
         Destroy(panel.GetComponent<Collider>());
@@ -183,6 +198,7 @@ public class MainMenu : MonoBehaviour
         panel.transform.localScale = new Vector3(1.5f, 1.05f, 1f);
         var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
         var panelMat = new Material(shader);
+        // Set both URP (_BaseColor) and legacy (_Color) colour properties, whichever shader was found.
         panelMat.SetColor("_BaseColor", panelColor);
         panelMat.color = panelColor;
         panel.GetComponent<MeshRenderer>().sharedMaterial = panelMat;
@@ -201,6 +217,7 @@ public class MainMenu : MonoBehaviour
         Refresh();
     }
 
+    // Creates a centred TextMesh child of the panel; a large fontSize with a small characterSize keeps text crisp.
     private TextMesh CreateText(string name, Font font, Vector3 localPos, float scale)
     {
         var go = new GameObject(name);
@@ -217,6 +234,7 @@ public class MainMenu : MonoBehaviour
         return tm;
     }
 
+    // Updates entry texts/colours to reflect the current selection.
     private void Refresh()
     {
         if (optionTexts == null) return;

@@ -3,21 +3,25 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// TEXTURES DES MURS ET DU SOL (menu Escalade > Générer les textures murs et sol).
-/// Fabrique par calcul (pas besoin d'image externe) deux textures qui se répètent sans couture,
-/// avec leur "normal map" (relief) :
-///   - Tex_Roche : roche fissurée -> M_Map_Mur et M_Map_Tunnel
-///   - Tex_Dalles : dalles de pierre -> M_Map_Sol
-/// Les PNG sont dans Assets/Asset/Climbing/Map/Textures/ : tu peux les remplacer par tes propres images.
-/// Taille à l'écran : réglée par le "Tiling" du matériau (0.4 = une image tous les 2,5 m),
-/// grâce à WorldUV qui met les UV des cubes en mètres au lancement du jeu.
+/// Procedural wall and floor textures (menu Escalade > Générer les textures murs et sol).
 /// </summary>
+/// <remarks>
+/// <para>Computes (no external image needed) two seamlessly tiling 512 x 512 textures, each with its normal map:</para>
+/// <list type="bullet">
+/// <item>Tex_Roche: cracked rock, applied to M_Map_Mur and M_Map_Tunnel.</item>
+/// <item>Tex_Dalles: stone slabs, applied to M_Map_Sol.</item>
+/// </list>
+/// <para>The PNGs are written to Assets/Asset/Climbing/Map/Textures/ and can be replaced with custom images.
+/// On-screen size is controlled by the material's tiling (0.4 = one repetition every 2.5 m), which works because
+/// WorldUV rewrites cube UVs in metres when the game starts.</para>
+/// </remarks>
 public static class MapTextureGenerator
 {
     private const string MatFolder = "Assets/Asset/Climbing/Map/";
     private const string TexFolder = MatFolder + "Textures/";
     private const int Size = 512;
 
+    /// <summary>Generates both texture sets (albedo + normal map), imports them and assigns them to the map materials.</summary>
     [MenuItem("Escalade/Générer les textures murs et sol")]
     public static void Generate()
     {
@@ -40,9 +44,11 @@ public static class MapTextureGenerator
     }
 
     // ------------------------------------------------------------------
-    //  Roche : bruit fractal + fissures (cellules de Worley)
+    //  Rock: fractal noise + cracks (Worley cells)
     // ------------------------------------------------------------------
 
+    // Returns the rock height field (0..1) and fills the matching albedo colours.
+    // Cracks follow domain-warped Worley cell borders; height and colour are darkened along them.
     private static float[] RockHeight(out Color[] col)
     {
         var h = new float[Size * Size];
@@ -70,9 +76,10 @@ public static class MapTextureGenerator
     }
 
     // ------------------------------------------------------------------
-    //  Dalles : 4 rangées décalées de dalles, joints sombres
+    //  Slabs: 4 staggered rows of slabs with dark grout joints
     // ------------------------------------------------------------------
 
+    // Returns the slab height field (bevelled stones, grout at 0) and fills the matching albedo colours.
     private static float[] SlabHeight(out Color[] col)
     {
         var h = new float[Size * Size];
@@ -84,7 +91,7 @@ public static class MapTextureGenerator
         for (int x = 0; x < Size; x++)
         {
             float u = (float)x / Size, v = (float)y / Size;
-            // Joints un peu irréguliers.
+            // Slightly irregular joints (small noise-based domain warp).
             float wu = u + (Fbm(u, v, 8, 3, 9) - 0.5f) * 0.012f;
             float wv = v + (Fbm(u, v, 8, 3, 13) - 0.5f) * 0.012f;
             float fy = wv * rows;
@@ -92,7 +99,8 @@ public static class MapTextureGenerator
             float fx = wu * cols + (row % 2) * 0.5f;
             int colIdx = Mathf.FloorToInt(fx);
             float lx = fx - colIdx, ly = fy - row;
-            float edge = Mathf.Min(Mathf.Min(lx, 1f - lx) / cols, Mathf.Min(ly, 1f - ly) / rows); // distance au joint (en UV)
+            float edge = Mathf.Min(Mathf.Min(lx, 1f - lx) / cols, Mathf.Min(ly, 1f - ly) / rows); // Distance to the nearest joint (in UV units).
+            // Per-stone random value; indices are wrapped so stones cut by the texture border match across the seam.
             float stoneRand = Hash(((colIdx % cols) + cols) % cols, ((row % rows) + rows) % rows, 3);
 
             float n = Fbm(u, v, 6, 5, 21);
@@ -109,9 +117,10 @@ public static class MapTextureGenerator
     }
 
     // ------------------------------------------------------------------
-    //  Bruits répétables (période entière -> pas de couture)
+    //  Tileable noise functions (integer periods -> no visible seam)
     // ------------------------------------------------------------------
 
+    // Integer hash of a lattice point, returned as a float in [0, 1].
     private static float Hash(int x, int y, int seed)
     {
         unchecked
@@ -122,6 +131,7 @@ public static class MapTextureGenerator
         }
     }
 
+    // Smoothstep-interpolated value noise on a lattice of `period` cells per UV unit, wrapped so it tiles.
     private static float ValueNoise(float u, float v, int period, int seed)
     {
         float x = u * period, y = v * period;
@@ -134,6 +144,7 @@ public static class MapTextureGenerator
         return Mathf.Lerp(Mathf.Lerp(a00, a10, fx), Mathf.Lerp(a01, a11, fx), fy);
     }
 
+    // Fractal Brownian motion: sum of value-noise octaves (period doubles, amplitude halves), normalised to [0, 1].
     private static float Fbm(float u, float v, int period, int octaves, int seed)
     {
         float sum = 0f, amp = 0.5f, norm = 0f;
@@ -145,12 +156,21 @@ public static class MapTextureGenerator
         return sum / norm;
     }
 
-    /// <summary>Distance F2-F1 (petite près des bords de cellule = fissure). cellRand = valeur aléatoire de la cellule.</summary>
+    /// <summary>
+    /// Tileable Worley (cellular) noise returning the scaled F2 - F1 distance, which is small near cell borders (= cracks).
+    /// </summary>
+    /// <param name="u">U coordinate (0..1).</param>
+    /// <param name="v">V coordinate (0..1).</param>
+    /// <param name="period">Number of cells per UV unit (the pattern repeats with this period).</param>
+    /// <param name="seed">Random seed.</param>
+    /// <param name="cellRand">Random value of the nearest cell, in [0, 1].</param>
+    /// <returns>(F2 - F1) / period * 4.</returns>
     private static float Worley(float u, float v, int period, int seed, out float cellRand)
     {
         float x = u * period, y = v * period;
         int cx = Mathf.FloorToInt(x), cy = Mathf.FloorToInt(y);
         float f1 = 9f, f2 = 9f; cellRand = 0f;
+        // Scan the 3x3 neighbouring cells; feature points are hashed from wrapped cell indices so the pattern tiles.
         for (int j = -1; j <= 1; j++)
         for (int i = -1; i <= 1; i++)
         {
@@ -166,6 +186,9 @@ public static class MapTextureGenerator
 
     // ------------------------------------------------------------------
 
+    // Writes <name>.png (albedo) and <name>_Normal.png (normal map derived from the height field by central differences,
+    // with wrap-around sampling so it tiles; `bump` scales the slope), then configures the importers (normal map type,
+    // repeat wrap mode, anisotropic filtering).
     private static void WriteTexture(string name, Color[] color, float[] height, float bump)
     {
         var tex = new Texture2D(Size, Size, TextureFormat.RGB24, false);
@@ -200,8 +223,10 @@ public static class MapTextureGenerator
         }
     }
 
+    // Loads a generated texture by name from the texture folder.
     private static Texture2D Load(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>(TexFolder + name + ".png");
 
+    // Assigns albedo, tint, normal map, tiling and smoothness to a URP Lit material, creating it if needed.
     private static void Apply(string matName, Texture2D albedo, Texture2D normal, Color tint, float tiling, float smooth)
     {
         string path = MatFolder + matName + ".mat";

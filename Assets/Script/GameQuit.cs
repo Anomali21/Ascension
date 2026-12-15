@@ -3,19 +3,21 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Quitter le jeu / revenir au menu.
-/// À mettre sur n'importe quel objet de la scène (ex : un objet vide "GameManager").
-///
-/// - PC : Échap quitte le jeu.
-/// - VR : bouton Menu (≡, manette gauche) = retour au menu principal
-///        (dans le menu principal, l'entrée "Quitter" ferme le jeu).
-///
-/// Quitter dans un jeu compilé (build .exe) ferme l'application ;
-/// dans l'éditeur Unity, ça arrête le Play mode (Application.Quit ne fait rien dans l'éditeur).
+/// Quit the game / return to the main menu.
+/// Put on any object in the scene (e.g. an empty "GameManager" object).
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>PC: Escape quits the game (<c>GameSession.Quit</c>).</item>
+/// <item>VR: Menu button (≡, left controller) = back to the main menu
+/// (in the main menu, the "Quit" entry closes the game). Ignored when already in the main menu.</item>
+/// </list>
+/// Quitting in a built game (.exe) closes the application; in the Unity Editor it stops Play mode
+/// (Application.Quit does nothing in the Editor), which is handled by <c>GameSession</c>.
+/// </remarks>
 public class GameQuit : MonoBehaviour
 {
-    [Tooltip("Touche pour quitter. Modifiable dans l'Inspector.")]
+    [Tooltip("Key used to quit. Editable in the Inspector.")]
     [SerializeField] private InputAction quitAction = new InputAction("Quit", InputActionType.Button, "<Keyboard>/escape");
 
     private bool menuButtonWasDown;
@@ -31,7 +33,7 @@ public class GameQuit : MonoBehaviour
             return;
         }
 
-        // Bouton Menu de la manette gauche (front montant détecté nous-mêmes).
+        // Left controller Menu button (rising edge detected manually, OVRInput.Get only reports the held state).
         bool menuDown = OVRInput.Get(OVRInput.Button.Start, OVRInput.Controller.Touch);
         bool justPressed = menuDown && !menuButtonWasDown;
         menuButtonWasDown = menuDown;

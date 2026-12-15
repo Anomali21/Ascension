@@ -1,0 +1,174 @@
+# Technical Documentation — VR Climbing Game
+
+Unity **6000.0.42f1** · Universal Render Pipeline · Meta XR SDK (OpenXR) · target: **Meta Quest** (tested with Quest Pro over Link) · desktop fallback mode (mouse + keyboard).
+
+> All source code is documented with XML doc comments (`///`). This document gives the big picture: architecture, data flow, conventions, editor tooling and known limitations. For member-level details, read the code or let your IDE show the XML docs.
+
+---
+
+## 1. Project layout
+
+| Folder | Content |
+|---|---|
+| `Assets/Script/Climbing/` | Core climbing: hands, holds, locomotion, stamina, hand model, world-space UVs, checkpoints, desktop simulator |
+| `Assets/Script/Items/` | Inventory, item base class and concrete items, world pickups, inventory UI |
+| `Assets/Script/Monsters/` | Monster base class, flying and tentacle monsters, training dummy, spawners and zones |
+| `Assets/Script/Campaign/` | Procedural campaign: chunk prefabs, chunk library, generator |
+| `Assets/Script/Player/` | Player health, respawn menu, head lamp, damage screen effects, legacy first-person controller |
+| `Assets/Script/Menu/` | Main menu, cross-scene session data, menu input helper |
+| `Assets/Script/Debug/` | `DebugPad` floor triggers used in the test arena |
+| `Assets/Script/Editor/` | Editor-only generators (scenes, map kit, textures, hold meshes, campaign chunks) |
+| `Assets/Tests/Editor/` | NUnit tests (EditMode; `GameplayTests` enters Play mode itself) |
+| `Assets/Asset/Prefab/` | Player rig, hold prefab, items, monsters, campaign chunks, **MapKit** building blocks |
+| `Assets/Asset/Climbing/` | Map materials (`Map/`), generated textures (`Map/Textures/`), hold meshes and material (`Holds/`) |
+| `Assets/Resources/` | Materials loaded at runtime (`M_Hand`, `M_PickupGlow`) — kept here so they are always included in builds |
+| `Assets/Scenes/` | `MainMenu` (build index 0), `Campaign`, `ClimbingTower`, `TestArena`, `ClimbingTest` |
+| `Docs/` | This document and French guides (campaign chunks, Blender tips, automated tests) |
+
+---
+
+## 2. Player rig
+
+The rig root carries `ClimbingLocomotion`, `PlayerInventory`, `InventoryDisplay`, `PlayerHealth`, `DesktopClimbSimulator`.
+Under `TrackingSpace`: `CenterEyeAnchor` (camera / head), `LeftHandAnchor`, `RightHandAnchor` (each with `ClimbHand`).
+
+Components added automatically at runtime:
+- `HandStamina` and `HandVisual` on each hand (by `ClimbHand.Awake`);
+- the head lamp (`HeadLamp`, on every scene load);
+- world-space UV meshes for textured map cubes (`WorldUV`, on every scene load).
+
+### 2.1 Locomotion — `ClimbingLocomotion`
+Two states:
+- **Attached** (at least one hand grabbing): the rig is moved so that the grabbing hand stays on its anchor point; a spring-pendulum adds swing. Pulling the hand down raises the body.
+- **Free**: gravity, momentum inherited from the release ("launch"), thumbstick walking, ledge mantling.
+
+Public hooks used by items: `AddImpulse`, `SetVelocity`, `StartSlowFall`, `Respawn`, `SetRespawnPoint` (used by `Checkpoint`).
+
+### 2.2 Hands — `ClimbHand`
+Per frame:
+1. Read the grip (Touch middle-finger trigger, or hand-tracking pinch, or `simulatedGrip`/`debugGrip`) with hysteresis.
+2. **Pickup**: on grip press, `ItemPickup.TryPickupWith(this)` is tried first. If an item is collected, the hand is locked (`pickupLock`) until the grip is released so it does not also grab the floor.
+3. **Target search** (`OverlapSphere`): `ClimbHold` first, then flat surfaces (slope < `maxFlatSurfaceAngle`).
+   A hand that **holds an item** (`HoldsItem`) skips the search: it can neither highlight nor grab holds.
+4. Grab / release. The anchor is stored in the held object's local space, so moving holds work.
+
+### 2.3 Stamina — `HandStamina`
+Drains while grabbing (faster on one hand), regenerates otherwise; at 0 the hand releases and cannot re-grab before `regrabThreshold`. API: `Tick`, `Damage`, `Restore`, `Refill`, `Value`, `IsExhausted`. Its fallback sphere visual is disabled whenever a `HandVisual` exists.
+
+### 2.4 Hand model — `HandVisual`
+Procedural box-built hand (palm, 4 three-segment fingers, thumb), mirrored for the left hand.
+- **Poses** (blended): relaxed → half-closed when a hold is in reach → fist when gripping or holding an item.
+- **Stamina tint**: skin colour blends to red as stamina drops; blinks dark red when exhausted (MaterialPropertyBlock, no material copies).
+- **Held item**: the item equipped in this hand is shown in the fist (its `PreviewModel`, else a coloured cube), unless the item draws itself (`Item.HasOwnHeldModel`, e.g. the hammer).
+- **Frame**: modelled in a "hand frame" (fingers +Z, palm −Y) and mapped to the OpenXR grip pose (fist axis +Z, right palm −X). Use `positionOffset` / `rotationOffset` to fine-tune in the headset.
+
+---
+
+## 3. Holds — `ClimbHold`
+Tag component (+ trigger collider) recognised by `ClimbHand`. Features: hover/grab highlight colours, `StaminaDrainMultiplier`.
+
+**Random look** (`randomLook`, on by default in `ClimbHold_Rock.prefab`):
+- `Awake`: picks one of the 6 generated meshes (`Prise_Bloc`, `Reglette`, `Bac`, `Pincette`, `Plat`, `Double`) and a colour (palette avoids the yellow/green highlight colours).
+- `Start` (after campaign chunks are positioned): finds the nearest surface (6 axis raycasts) and orients the hold so its back (+Z) lies against it, with a random roll.
+- Glow: the `M_Hold` material has emission enabled at asset level (required so the shader variant is not stripped from Quest builds); emission increases on hover/grab.
+
+The grab collider is unchanged by the random look, so gameplay is not affected.
+
+---
+
+## 4. Items and inventory
+
+### 4.1 Model
+- `Item` (abstract): id, display name, colour, icon, charges (−1 = infinite), cooldown, `TryUse → OnUse`, virtual `PreviewModel`, `HasOwnHeldModel`, `Status`.
+- Concrete items: `HammerItem` (melee, animated held model), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold), `PitonItem` (places a hold on a wall), `DoubleJumpItem`, `JetItem` (slow fall).
+- `IDamageable`: implemented by monsters, hit by hammer / thrown bar.
+
+### 4.2 `PlayerInventory`
+Each hand holds **one item or nothing**.
+- VR: A/X opens the menu next to that hand, stick to navigate, A/X again to equip; index trigger uses the item of that hand.
+- Desktop: wheel / 1–9 / 0 selects the right-hand item, E uses it, TAB shows the bar.
+- `Equip(hand, item)` returns `false` and refuses when the hand is currently gripping a hold.
+- Players start **empty-handed** (`equipFirstItem = false`) so both hands can climb.
+
+### 4.3 World pickups — `ItemPickup`
+- The visual (model → icon sprite → coloured cube) is **laid on the ground** below the pickup point, on a pulsing unlit disc of the item colour (`Resources/M_PickupGlow`).
+- Collected only when a hand **presses grip** within `pickupRadius` of the ground point (no more walk-through pickup). Optional respawn.
+
+---
+
+## 5. Monsters
+- `Monster` (base, `IDamageable`): health, hit flash, knockback, perception (`HasTarget`: view range, line of sight, memory), confinement to a `MonsterZone`, `HitPlayer` → `PlayerHealth.TakeHit`.
+- `FlyingMonster`: Idle → Chase/orbit → Windup → Dive → Retreat state machine.
+- `TentacleMonster`: crawls on any surface (26-direction raycasts), procedural Bezier tentacles (LineRenderer) that step, anchor and whip the nearest hand/head. Visual: small dark cube body, long tentacles (`tentacleReach` 2.1 m, anchors spread away from the body).
+- `MonsterSpawner` keeps N monsters alive; `TrainingDummy` counts hits.
+
+## 6. Player health and feedback
+- `PlayerHealth`: hits drain hand stamina; lethal hits/falls → death → `RespawnMenu` (world-space TextMesh menu). Events: `Hit`, `Died`, `Respawned`.
+- `PlayerDamageEffects` + `DamageTextures` + `DamageOverlay.shader`: stereo screen overlays (blood, flash, fade) with procedurally generated textures.
+
+## 7. Campaign
+- `MapChunk`: prefab root with type (Depart / Normal / Repos / Arrivee), `Entree`/`Sortie` anchors, difficulty range, weight.
+- `ChunkLibrary` (ScriptableObject) lists chunk prefabs.
+- `CampaignGenerator` (execution order −100): seeded chain Depart → Normal… (rest every N) → Arrivee, weighted draws, overlap rejection, then calls `WorldUV.Apply` on each spawned chunk.
+- Chunk frame convention: entry at (0,0,0), facing +Z, wall front at z = 1.5 m.
+
+## 8. Rendering & ambience
+- **Head lamp** (`HeadLamp`): warm spot (ForcePixel, hard shadows) + short-range aura under `CenterEyeAnchor`, added to every scene with a player; an existing scene lamp is kept. URP additional-lights-per-object limit raised to 8.
+- **Textures** (`MapTextureGenerator`): procedural seamless 512² rock (walls/tunnels) and stone slabs (floors) + normal maps. Floors use `M_Map_Sol`; ledges (`M_Map_Rebord`) are intentionally untextured to stand out.
+- **World UVs** (`WorldUV`): at runtime, built-in cubes with a textured `M_Map_*` material get a mesh whose UVs are in metres (cached per scale), so textures keep a constant size. The Scene view still shows stretched textures in edit mode; this is expected.
+- Dark ambience (`DarkAmbiance`): fog, flat dim ambient, weak moon, headlamp.
+
+---
+
+## 9. Editor tools (menus)
+
+| Menu | Tool | Output |
+|---|---|---|
+| Escalade > Créer le kit de construction | `MapKitBuilder` | `Assets/Asset/Prefab/MapKit/`: Bloc_1m, Mur_2x3, Sol_4x4, Pilier, Rebord_2m, Escalier, Mur_Escalade_2x3, Lampe_Murale, Lampe_Plafond, Lanterne_Sol, Checkpoint. **Pivots on the ground**, walls face −Z, lights have no shadows |
+| Escalade > Générer les textures murs et sol | `MapTextureGenerator` | `Tex_Roche`, `Tex_Dalles` (+ `_Normal`), applied to `M_Map_Mur`, `M_Map_Tunnel`, `M_Map_Sol` |
+| Escalade > Créer les formes de prises | `HoldShapesBuilder` | 6 hold meshes + `M_Hold` in `Assets/Asset/Climbing/Holds/`, wired into `ClimbHold_Rock.prefab` |
+| Escalade > Appliquer l'ambiance sombre | `DarkAmbiance` | Ambience settings + headlamp in the open scene |
+| Escalade > Construire la map de test (tour) | `ClimbingMapBuilder` | `ClimbingTower` map (sections A–F, seed 42) |
+| Escalade > Construire l'aire d'essais | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
+| Campagne > … | `CampaignEditorTools` | Chunk template, example chunks, library refresh, Campaign scene; custom `MapChunk` inspector with validation |
+| Jeu > … | `GameScenesBuilder` | MainMenu scene and Build Settings order |
+
+All generators are re-runnable: they overwrite their own assets, and scene instances follow prefab updates.
+
+---
+
+## 10. Testing
+19 NUnit tests in `Assets/Tests/Editor` (Window > General > Test Runner > EditMode > Run All):
+- `CampaignTests`: library completeness, difficulty coverage, chunk validity, generation (structure, joints, no overlap, determinism, rest insertion).
+- `GameplayTests`: enters Play mode once; hammer kills / front-only hits, pickup, main menu navigation, campaign spawn, death menu.
+- `ProjectSetupTests`: build settings order, menu targets, starting items, test items in ClimbingTower.
+
+Manual VR checks recommended after changes to hands/locomotion (see `Docs/Tests_Automatiques.md`).
+
+---
+
+## 11. How-to
+
+**Add an item**: subclass `Item`, implement `OnUse(ItemUseContext)`, optionally override `PreviewModel` (shown on the ground and in the fist) and `HasOwnHeldModel`. Create a prefab in `Assets/Asset/Prefab/Items/`, then place an `ItemPickup` referencing it or add it to `PlayerInventory.startingItems`.
+
+**Build a map by hand**: drag MapKit prefabs into a scene (pivots on the floor), use `Mur_Escalade_2x3` or `ClimbHold_Rock` for climbable parts, `Checkpoint` for respawns, and the lamps to light the way. Use materials whose name starts with `M_Map_` to benefit from world-space UVs.
+
+**Add a campaign chunk**: Campagne menu → new chunk template, build it respecting the chunk frame, validate with the inspector button, then refresh the library.
+
+**Add a hold shape**: add a `Save("Prise_X", b => b.Frustum(...))` entry in `HoldShapesBuilder` and re-run the menu.
+
+---
+
+## 12. Known limitations / technical debt
+- `TentacleMonster` / `FlyingMonster` call `RaycastAll` / `GetComponentsInChildren` every frame (GC allocations); a falling tentacle monster is not clamped to its zone. `TentacleMonster.Awake` forces `lethalHits = true`, overriding the Inspector.
+- `GrappleBarItem` with finite charges consumes a charge on both throw and recall.
+- `JetItem`: if the item is destroyed mid-effect, the flame stays and the charge is not consumed.
+- `ThrownBar.OnCollisionEnter` is likely dead code (kinematic body).
+- `PlayerInventory.Changed` has no subscribers (UI polls each frame).
+- `CampaignGenerator`: first chunk bounds may be computed before `Physics.SyncTransforms`; rejected chunks stay in `prefabOf`.
+- `MainMenu.Choose` / `RespawnMenu.Choose` do not validate the index.
+- `DebugPad.Teleport` assumes a `CharacterController`.
+- `PlayerController` + input providers (Player folder) duplicate locomotion features and appear to be legacy (only used in `PlayerTest`); `testscript2` is an empty placeholder.
+- `TestArenaBuilder.ShowLabels` constant triggers warning CS0162.
+- `HandVisual` default placement is derived from the OpenXR grip convention; verify in the headset and tune `rotationOffset` if needed.
+- In desktop mode, ground pickups may be out of reach of the simulated hands.

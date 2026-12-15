@@ -4,58 +4,66 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// INVENTAIRE DU JOUEUR (à mettre sur la racine du rig, à côté de ClimbingLocomotion).
-///
-/// Chaque MAIN tient son propre objet (ou RIEN). Pensé pour être utilisé SANS LÂCHER LES PRISES :
-///
-///   VR (manettes Touch) — les grips (majeur) restent pour grimper :
-///     APPUYER sur A (main droite) ou X (main gauche) : ouvre le menu à côté de cette main
-///        - stick de la même main haut/bas : choisir (la 1re ligne = "Rien en main")
-///        - RE-APPUYER sur A / X : la main prend l'objet choisi et le menu se ferme
-///     Gâchette INDEX : utiliser l'objet de CETTE main
-///
-///   PC (clavier + souris) — on joue avec un seul objet (celui de la main droite) :
-///     Molette ou touches 1..9 : choisir l'objet      0 : rien en main
-///     TAB (maintenir) : afficher l'inventaire          E : utiliser l'objet
-///
-/// Les objets sont des enfants (créés au démarrage depuis "Starting Items", ou ramassés avec ItemPickup).
+/// The player's inventory (place it on the rig root, next to <see cref="ClimbingLocomotion"/>).
 /// </summary>
+/// <remarks>
+/// Each HAND holds its own item (or NOTHING). Designed to be used WITHOUT LETTING GO OF THE HOLDS.
+/// A hand that is gripping a hold cannot take an item, and a hand holding an item cannot grab holds.
+/// <para>
+/// VR (Touch controllers) — the grips (middle finger) stay dedicated to climbing:
+/// <list type="bullet">
+/// <item>PRESS A (right hand) or X (left hand): opens the menu next to that hand.
+///   Same-hand stick up/down: choose a line (the first line is "nothing in hand").
+///   PRESS A / X AGAIN: the hand takes the chosen item and the menu closes.
+///   Pressing the other hand's button while a menu is open moves the menu to that hand.</item>
+/// <item>INDEX trigger: use the item held by THAT hand.</item>
+/// </list>
+/// </para>
+/// <para>
+/// Desktop (keyboard + mouse) — a single item is used (the right hand's item):
+/// <list type="bullet">
+/// <item>Mouse wheel or keys 1..9: choose an item; 0: empty hand.</item>
+/// <item>TAB (hold): show the inventory; E: use the item.</item>
+/// </list>
+/// </para>
+/// Items are child GameObjects (instantiated at startup from "Starting Items", or picked up via <see cref="ItemPickup"/>).
+/// </remarks>
 public class PlayerInventory : MonoBehaviour
 {
-    [Header("Références (trouvées automatiquement si vides)")]
+    [Header("References (found automatically if empty)")]
     [SerializeField] private ClimbingLocomotion locomotion;
     [SerializeField] private DesktopClimbSimulator desktop;
-    [Tooltip("La caméra (CenterEyeAnchor).")]
+    [Tooltip("The camera (CenterEyeAnchor).")]
     [SerializeField] private Transform head;
     [SerializeField] private ClimbHand leftHand;
     [SerializeField] private ClimbHand rightHand;
 
-    [Header("Objets de départ (prefabs)")]
+    [Header("Starting items (prefabs)")]
     [SerializeField] private Item[] startingItems;
-    [Tooltip("Au départ, la main droite tient le 1er objet (sinon : rien en main).")]
+    [Tooltip("At startup, the right hand holds the first item (otherwise: empty hand).")]
     [SerializeField] private bool equipFirstItem = false;
 
-    [Header("Contrôles PC")]
+    [Header("Desktop controls")]
     [SerializeField] private InputAction useAction = new InputAction("Use Item", InputActionType.Button, "<Keyboard>/e");
     [SerializeField] private InputAction scrollAction = new InputAction("Scroll Items", InputActionType.Value, "<Mouse>/scroll/y");
     [SerializeField] private InputAction showAction = new InputAction("Show Inventory", InputActionType.Button, "<Keyboard>/tab");
 
-    [Header("Contrôles VR")]
-    [Tooltip("Le stick doit dépasser cette valeur pour changer de ligne dans le menu.")]
+    [Header("VR controls")]
+    [Tooltip("The stick must exceed this value to move to another line in the menu.")]
     [SerializeField, Range(0.3f, 1f)] private float stickThreshold = 0.5f;
-    [Tooltip("Correction de visée (°). Avec OpenXR, l'ancre de la manette suit la POIGNÉE, pas la direction où l'on pointe :\n" +
-             "le SDK Meta corrige de -60° autour de X. Si les objets partent encore de travers, ajuster ici.")]
+    [Tooltip("Aim correction (°). With OpenXR, the controller anchor follows the GRIP, not the pointing direction:\n" +
+             "the Meta SDK corrects it by -60° around X. If items still fly off at an angle, adjust here.")]
     [SerializeField] private Vector3 aimOffsetEuler = new Vector3(-60f, 0f, 0f);
 
     [Header("Debug")]
-    [Tooltip("Écrit dans la console chaque utilisation d'objet.")]
+    [Tooltip("Logs every item use to the console.")]
     [SerializeField] private bool logUses = true;
 
-    // ---- État ----
+    // ---- State ----
     private readonly List<Item> items = new List<Item>();
-    private Item leftItem, rightItem;      // null = rien en main
-    private ClimbHand menuHand;            // main dont le menu est ouvert (null = fermé)
-    private int menuIndex;                 // ligne surlignée : 0 = "Rien", 1.. = items[i - 1]
+    private Item leftItem, rightItem;      // null = empty hand
+    private ClimbHand menuHand;            // hand whose menu is open (null = closed)
+    private int menuIndex;                 // highlighted line: 0 = "nothing", 1.. = items[i - 1]
     private bool stickWasPushed;
     private bool rightMenuWasHeld, leftMenuWasHeld;
     private bool useWasPressed;
@@ -64,35 +72,44 @@ public class PlayerInventory : MonoBehaviour
     private PlayerHealth health;
     private float lastChangeTime = -100f;
 
-    /// <summary>Appelé quand la liste ou un objet en main change (pour l'affichage).</summary>
+    /// <summary>Raised when the item list, a held item or the menu state changes (used by the display).</summary>
     public event Action Changed;
 
+    /// <summary>All owned items, in display order.</summary>
     public IReadOnlyList<Item> Items => items;
+    /// <summary>True when the desktop (keyboard + mouse) simulator is active.</summary>
     public bool IsDesktop => desktop != null && desktop.IsDesktopActive;
+    /// <summary>The left climbing hand.</summary>
     public ClimbHand LeftHand => leftHand;
+    /// <summary>The right climbing hand.</summary>
     public ClimbHand RightHand => rightHand;
+    /// <summary>The head / camera transform.</summary>
     public Transform Head => head;
+    /// <summary>The player's locomotion component.</summary>
     public ClimbingLocomotion Locomotion => locomotion;
 
-    /// <summary>L'objet de la main droite (c'est aussi celui utilisé en PC). null = rien.</summary>
+    /// <summary>The right hand's item (also the one used on desktop). Null = nothing.</summary>
     public Item SelectedItem => rightItem;
-    /// <summary>Index de l'objet de la main droite (-1 = rien en main).</summary>
+    /// <summary>Index of the right hand's item in <see cref="Items"/> (-1 = empty hand).</summary>
     public int SelectedIndex => rightItem != null ? items.IndexOf(rightItem) : -1;
 
-    /// <summary>Menu ouvert : sur quelle main (null = fermé), et quelle ligne est surlignée.</summary>
+    /// <summary>Hand whose VR menu is open (null = closed).</summary>
     public ClimbHand MenuHand => menuHand;
+    /// <summary>Highlighted menu line: 0 = "nothing", n = <c>Items[n - 1]</c>.</summary>
     public int MenuIndex => menuIndex;
 
-    /// <summary>Le menu de la main gauche utilise le stick gauche : il ne faut pas marcher en même temps.</summary>
+    /// <summary>The left hand's menu uses the left stick: locomotion must not walk at the same time.</summary>
     public bool BlocksLeftStick => menuHand != null && menuHand == leftHand;
 
-    /// <summary>PC : l'inventaire est affiché (TAB maintenu, ou juste après un changement).</summary>
+    /// <summary>Desktop: the inventory bar is shown (TAB held, or within 2 s after a change).</summary>
     public bool ShowDesktopBar => showAction.IsPressed() || Time.time - lastChangeTime < 2f;
 
-    /// <summary>L'objet tenu par cette main (null = rien).</summary>
+    /// <summary>The item held by this hand (null = nothing).</summary>
+    /// <param name="hand">Left or right hand.</param>
     public Item ItemIn(ClimbHand hand) => hand == null ? null : hand == leftHand ? leftItem : rightItem;
 
-    /// <summary>La main qui tient cet objet (null = aucune).</summary>
+    /// <summary>The hand holding this item (null = none).</summary>
+    /// <param name="item">Item to look up.</param>
     public ClimbHand HandHolding(Item item)
     {
         if (item == null) return null;
@@ -108,7 +125,7 @@ public class PlayerInventory : MonoBehaviour
         health = GetComponent<PlayerHealth>();
         if (head == null && Camera.main != null) head = Camera.main.transform;
 
-        // Mains : on cherche les ClimbHand gauche/droite dans les enfants.
+        // Hands: find the left/right ClimbHand among the children.
         foreach (ClimbHand h in GetComponentsInChildren<ClimbHand>(true))
         {
             if (h.HandSide == ClimbHand.Side.Left) { if (leftHand == null) leftHand = h; }
@@ -118,9 +135,9 @@ public class PlayerInventory : MonoBehaviour
         itemsRoot = new GameObject("Items").transform;
         itemsRoot.SetParent(transform, false);
 
-        // Objets déjà placés en enfant dans la scène.
+        // Items already placed as children in the scene.
         foreach (Item it in GetComponentsInChildren<Item>(true)) Register(it);
-        // Objets de départ.
+        // Starting items.
         if (startingItems != null)
             foreach (Item prefab in startingItems) if (prefab != null) AddItem(prefab, 0);
 
@@ -132,33 +149,33 @@ public class PlayerInventory : MonoBehaviour
 
     private void Update()
     {
-        if (health != null && health.IsDead) { menuHand = null; return; } // pas d'objets pendant la mort
+        if (health != null && health.IsDead) { menuHand = null; return; } // no items while dead
         if (IsDesktop) ReadDesktopInput();
         else ReadVRInput();
     }
 
     // ------------------------------------------------------------------
-    //  Entrées PC
+    //  Desktop input
     // ------------------------------------------------------------------
 
     private void ReadDesktopInput()
     {
         menuHand = null;
 
-        // Molette : vers le haut = objet précédent, vers le bas = suivant. "Rien" fait partie du cycle.
+        // Wheel: up = previous item, down = next. "Nothing" is part of the cycle.
         float scroll = scrollAction.ReadValue<float>();
         if (scroll > 0.1f) Select(SelectedIndex - 1);
         else if (scroll < -0.1f) Select(SelectedIndex + 1);
 
-        // Touches 0..9 (position physique : sur un AZERTY, ce sont les touches à, &, é, "...).
-        // On détecte nous-mêmes le moment où la touche s'enfonce (était relâchée, est appuyée).
+        // Keys 0..9 (physical position: on AZERTY these are the à, &, é, "... keys).
+        // Edge detection is done manually (was released, is now pressed).
         Keyboard kb = Keyboard.current;
         if (kb != null)
         {
             for (int i = 0; i < 10; i++)
             {
                 bool down = kb[i == 0 ? Key.Digit0 : Key.Digit1 + (i - 1)].isPressed;
-                if (down && !digitWasDown[i]) Select(i - 1, wrap: false); // 0 -> -1 = rien
+                if (down && !digitWasDown[i]) Select(i - 1, wrap: false); // 0 -> -1 = nothing
                 digitWasDown[i] = down;
             }
         }
@@ -168,7 +185,7 @@ public class PlayerInventory : MonoBehaviour
         useWasPressed = usePressed;
         if (useJustPressed)
         {
-            // En PC, l'objet "part" de la caméra ; la main utilisée est une main libre si possible.
+            // On desktop the item acts from the camera; the hand reported is a free hand if possible.
             ClimbHand hand = rightHand != null && !rightHand.IsGrabbing ? rightHand
                            : leftHand != null && !leftHand.IsGrabbing ? leftHand : rightHand;
             UseSelected(hand, head.position, head.forward);
@@ -176,11 +193,12 @@ public class PlayerInventory : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Entrées VR
+    //  VR input
     // ------------------------------------------------------------------
 
     private void ReadVRInput()
     {
+        // Stop the short haptic pulse started by Buzz() once its time is up.
         if (Time.time >= hapticStopTime && hapticStopTime > 0f)
         {
             OVRInput.SetControllerVibration(0f, 0f, OVRInput.Controller.LTouch);
@@ -188,7 +206,7 @@ public class PlayerInventory : MonoBehaviour
             hapticStopTime = 0f;
         }
 
-        // A (droite) / X (gauche) : Button.One sur chaque manette. On détecte nous-mêmes l'appui (front montant).
+        // A (right) / X (left): Button.One on each controller. Press detection is done manually (rising edge).
         bool rightHeld = OVRInput.Get(OVRInput.Button.One, OVRInput.Controller.RTouch);
         bool leftHeld  = OVRInput.Get(OVRInput.Button.One, OVRInput.Controller.LTouch);
         bool rightPressed = rightHeld && !rightMenuWasHeld;
@@ -196,8 +214,8 @@ public class PlayerInventory : MonoBehaviour
         rightMenuWasHeld = rightHeld;
         leftMenuWasHeld = leftHeld;
 
-        // 1re pression : ouvre le menu de cette main. 2e pression (même main) : prend l'objet et ferme.
-        // Pression sur l'autre main pendant que le menu est ouvert : le menu passe sur l'autre main.
+        // 1st press: opens that hand's menu. 2nd press (same hand): takes the item and closes.
+        // Pressing the other hand's button while the menu is open moves the menu to that hand.
         if (rightPressed && rightHand != null)
         {
             if (menuHand == rightHand) CloseMenu(confirm: true); else OpenMenu(rightHand);
@@ -209,21 +227,26 @@ public class PlayerInventory : MonoBehaviour
 
         if (menuHand != null)
         {
-            // Stick de la même main : un coup en haut/bas = une ligne (il faut le relâcher entre deux).
+            // Same-hand stick: one flick up/down = one line (the stick must return to center in between).
             float y = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, Controller(menuHand)).y;
             bool pushed = Mathf.Abs(y) > stickThreshold;
-            if (pushed && !stickWasPushed) MoveMenu(y > 0f ? -1 : 1); // haut = ligne du dessus
+            if (pushed && !stickWasPushed) MoveMenu(y > 0f ? -1 : 1); // up = line above
             stickWasPushed = pushed;
         }
 
-        // Gâchette index : utiliser l'objet de CETTE main (le grip du majeur reste libre pour grimper).
+        // Index trigger: use THAT hand's item (the middle-finger grip stays free for climbing).
         if (leftHand != null && OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.LTouch))
             UseSelected(leftHand, leftHand.transform.position, AimDirection(leftHand));
         if (rightHand != null && OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch))
             UseSelected(rightHand, rightHand.transform.position, AimDirection(rightHand));
     }
 
-    /// <summary>Direction où la manette POINTE (VR), corrigée de l'angle de la poignée. PC : le regard.</summary>
+    /// <summary>
+    /// Direction the controller POINTS at (VR), corrected for the grip angle via <c>aimOffsetEuler</c>.
+    /// Desktop (or null hand): the view direction.
+    /// </summary>
+    /// <param name="hand">The aiming hand.</param>
+    /// <returns>World-space aim direction.</returns>
     public Vector3 AimDirection(ClimbHand hand)
     {
         if (IsDesktop || hand == null) return head != null ? head.forward : transform.forward;
@@ -231,22 +254,24 @@ public class PlayerInventory : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Menu de main (VR)
+    //  Hand menu (VR)
     // ------------------------------------------------------------------
 
-    /// <summary>Ouvre le menu sur cette main ; la ligne surlignée = l'objet qu'elle tient déjà.</summary>
+    /// <summary>Opens the menu on this hand; the highlighted line starts on the item it already holds.</summary>
+    /// <param name="hand">Hand to attach the menu to.</param>
     public void OpenMenu(ClimbHand hand)
     {
         menuHand = hand;
         Item current = ItemIn(hand);
         menuIndex = current != null ? items.IndexOf(current) + 1 : 0;
-        stickWasPushed = true; // il faut d'abord relâcher le stick
+        stickWasPushed = true; // the stick must be released first
         if (logUses) Debug.Log($"[Inventaire] Menu ouvert : main {(hand == leftHand ? "gauche" : "droite")}");
         Buzz(hand);
         Changed?.Invoke();
     }
 
-    /// <summary>Monte (-1) ou descend (+1) d'une ligne, en bouclant. Ligne 0 = "Rien".</summary>
+    /// <summary>Moves the highlight up (-1) or down (+1) by one line, wrapping around. Line 0 = "nothing".</summary>
+    /// <param name="delta">-1 = up, +1 = down.</param>
     public void MoveMenu(int delta)
     {
         if (menuHand == null) return;
@@ -256,7 +281,8 @@ public class PlayerInventory : MonoBehaviour
         Changed?.Invoke();
     }
 
-    /// <summary>Ferme le menu ; confirm = la main prend l'objet surligné.</summary>
+    /// <summary>Closes the menu.</summary>
+    /// <param name="confirm">If true, the menu hand takes the highlighted item (see <see cref="Equip"/>).</param>
     public void CloseMenu(bool confirm)
     {
         if (menuHand == null) return;
@@ -267,10 +293,14 @@ public class PlayerInventory : MonoBehaviour
     }
 
     /// <summary>
-    /// Met cet objet (null = rien) dans cette main. Un objet ne peut être que dans UNE main :
-    /// s'il était dans l'autre, l'autre main se retrouve vide.
-    /// Returns false (and does nothing) when giving an item to a hand that is currently gripping a hold.
+    /// Puts this item (null = nothing) in this hand. An item can only be in ONE hand:
+    /// if it was in the other hand, that hand becomes empty.
     /// </summary>
+    /// <param name="hand">Target hand (null is treated as the right hand).</param>
+    /// <param name="item">Item to equip, or null to empty the hand.</param>
+    /// <returns>
+    /// False (and does nothing) when giving an item to a hand that is currently gripping a hold; true otherwise.
+    /// </returns>
     public bool Equip(ClimbHand hand, Item item)
     {
         // A hand hanging on a hold cannot take an item (an item-holding hand cannot climb).
@@ -294,8 +324,10 @@ public class PlayerInventory : MonoBehaviour
         return true;
     }
 
+    // Time.time at which the current haptic pulse must be stopped (0 = no pulse running).
     private float hapticStopTime;
 
+    /// <summary>Short haptic tick on the given hand's controller (VR only).</summary>
     private void Buzz(ClimbHand hand)
     {
         if (IsDesktop || hand == null) return;
@@ -303,20 +335,25 @@ public class PlayerInventory : MonoBehaviour
         hapticStopTime = Time.time + 0.06f;
     }
 
+    /// <summary>Maps a hand to its OVR Touch controller.</summary>
     private OVRInput.Controller Controller(ClimbHand hand) =>
         hand == leftHand ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
 
     // ------------------------------------------------------------------
-    //  Utilisation / sélection
+    //  Use / selection
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Utilise l'objet de cette main (PC : l'objet choisi, quelle que soit la main).
-    /// Renvoie true si ça a marché ; false si la main est vide.
+    /// Uses the item held by this hand (desktop: the selected right-hand item, whatever the hand).
+    /// Ignored while a menu is open.
     /// </summary>
+    /// <param name="hand">The using hand (passed to the item in the context).</param>
+    /// <param name="origin">World-space origin of the action.</param>
+    /// <param name="direction">Direction of the action (normalized here).</param>
+    /// <returns>True if the use succeeded; false if the hand is empty, a menu is open, or the item refused.</returns>
     public bool UseSelected(ClimbHand hand, Vector3 origin, Vector3 direction)
     {
-        if (menuHand != null) return false; // on est en train de choisir : pas d'action
+        if (menuHand != null) return false; // the player is choosing an item: no action
         Item item = IsDesktop || hand == null ? rightItem : ItemIn(hand);
         if (item == null) return false;
         var ctx = new ItemUseContext
@@ -331,12 +368,13 @@ public class PlayerInventory : MonoBehaviour
     }
 
     /// <summary>
-    /// PC : choisit l'objet n° index pour la main droite (-1 = rien en main).
-    /// wrap = boucler (en passant par "rien").
+    /// Desktop: equips item number <paramref name="index"/> in the right hand (-1 = empty hand).
     /// </summary>
+    /// <param name="index">Item index in <see cref="Items"/>, or -1 for nothing.</param>
+    /// <param name="wrap">If true, wraps around (going through "nothing"); if false, out-of-range indices are ignored.</param>
     public void Select(int index, bool wrap = true)
     {
-        int count = items.Count + 1; // + "rien"
+        int count = items.Count + 1; // + "nothing"
         if (wrap) index = ((index + 1) % count + count) % count - 1;
         else if (index < -1 || index >= items.Count) return;
         Item item = index >= 0 ? items[index] : null;
@@ -345,13 +383,16 @@ public class PlayerInventory : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Ajout / retrait
+    //  Adding / removing
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Ajoute un objet depuis un prefab. S'il y en a déjà un avec le même id, on ajoute
-    /// des charges à la place (extraCharges = nombre de charges ajoutées ; 0 = celles du prefab).
+    /// Adds an item from a prefab. If an item with the same id already exists, charges are added
+    /// to it instead.
     /// </summary>
+    /// <param name="prefab">Item prefab to instantiate.</param>
+    /// <param name="extraCharges">Charges to add when stacking; 0 = the prefab's charges (at least 1).</param>
+    /// <returns>The new or existing item instance.</returns>
     public Item AddItem(Item prefab, int extraCharges)
     {
         Item existing = Find(prefab.Id);
@@ -368,14 +409,17 @@ public class PlayerInventory : MonoBehaviour
         return item;
     }
 
-    /// <summary>Cherche un objet par son id (null si absent).</summary>
+    /// <summary>Finds an item by its id.</summary>
+    /// <param name="id">Item id (see <see cref="Item.Id"/>).</param>
+    /// <returns>The item, or null if absent.</returns>
     public Item Find(string id)
     {
         foreach (Item it in items) if (it.Id == id) return it;
         return null;
     }
 
-    /// <summary>Retire un objet de l'inventaire et le détruit (la main qui le tenait devient vide).</summary>
+    /// <summary>Removes an item from the inventory and destroys it (the hand holding it becomes empty).</summary>
+    /// <param name="item">Item to remove; ignored if not owned.</param>
     public void RemoveItem(Item item)
     {
         int index = items.IndexOf(item);
@@ -388,6 +432,7 @@ public class PlayerInventory : MonoBehaviour
         Changed?.Invoke();
     }
 
+    /// <summary>Adds an existing item instance to the list and sets this inventory as its owner.</summary>
     private void Register(Item item)
     {
         if (items.Contains(item)) return;

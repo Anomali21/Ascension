@@ -1,46 +1,56 @@
 using UnityEngine;
 
 /// <summary>
-/// UN BOUT DE MAP PRÉCONÇU pour la campagne (à mettre sur la racine d'un prefab).
-///
-/// Règles (voir Docs/Campagne_Bouts_De_Map.md) :
-///   - "Entree" : là où le joueur ARRIVE (au sol). Le sol sous l'Entree est fourni par le bout PRÉCÉDENT.
-///   - "Sortie" : là où le bout SUIVANT commence. Ce bout doit fournir le sol sous la Sortie,
-///                jusqu'à au moins 1,5 m devant elle.
-///   - Les deux regardent vers l'avant (flèche bleue Z) : la direction de la marche / du mur.
-///   - Le générateur colle l'Entree de ce bout sur la Sortie du précédent (position + rotation),
-///     donc une Sortie tournée de 90° fait un virage.
+/// A hand-made map piece for the campaign (put this component on the root of a prefab).
 /// </summary>
+/// <remarks>
+/// Rules (see Docs/Campagne_Bouts_De_Map.md):
+/// <list type="bullet">
+///   <item>"Entree": where the player ARRIVES (at floor level). The floor under the Entree is provided by the PREVIOUS chunk.</item>
+///   <item>"Sortie": where the NEXT chunk begins. This chunk must provide the floor under the Sortie,
+///         extending at least 1.5 m in front of it.</item>
+///   <item>Both face forward (blue Z arrow): the walking / wall direction.</item>
+///   <item>The generator snaps this chunk's Entree onto the previous chunk's Sortie (position + rotation),
+///         so a Sortie rotated by 90 degrees creates a turn.</item>
+/// </list>
+/// </remarks>
 public class MapChunk : MonoBehaviour
 {
+    /// <summary>Role of a chunk in the campaign sequence.</summary>
     public enum ChunkType
     {
-        Depart,   // tout premier bout (le joueur y apparaît)
-        Normal,   // un passage d'escalade
-        Repos,    // une pause : checkpoint, objets à ramasser
-        Arrivee,  // le dernier bout (drapeau, fin de la campagne)
+        Depart,   // the very first chunk (the player spawns here)
+        Normal,   // a climbing section
+        Repos,    // a rest stop: checkpoint, items to pick up
+        Arrivee,  // the last chunk (flag, end of the campaign)
     }
 
     [SerializeField] private ChunkType type = ChunkType.Normal;
-    [Tooltip("Point d'arrivée du joueur (au sol). Flèche bleue = vers l'avant.")]
+    [Tooltip("Player arrival point (at floor level). Blue arrow = forward.")]
     [SerializeField] private Transform entree;
-    [Tooltip("Point où commence le bout suivant (au sol). Inutile pour un bout Arrivee.")]
+    [Tooltip("Point where the next chunk begins (at floor level). Not needed for an Arrivee chunk.")]
     [SerializeField] private Transform sortie;
 
-    [Header("Choix par le générateur")]
-    [Tooltip("Difficulté minimale (1 = facile ... 5 = très dur) à laquelle ce bout peut sortir.")]
+    [Header("Generator selection")]
+    [Tooltip("Minimum difficulty (1 = easy ... 5 = very hard) at which this chunk can be drawn.")]
     [Range(1, 5)] [SerializeField] private int difficultyMin = 1;
     [Range(1, 5)] [SerializeField] private int difficultyMax = 5;
-    [Tooltip("Chance relative d'être choisi (2 = deux fois plus souvent qu'un bout à 1).")]
+    [Tooltip("Relative chance of being picked (2 = twice as often as a chunk with 1).")]
     [Min(0.01f)] [SerializeField] private float weight = 1f;
 
+    /// <summary>Role of this chunk in the sequence.</summary>
     public ChunkType Type => type;
+    /// <summary>Entry anchor: where the player arrives; snapped onto the previous chunk's <see cref="Sortie"/>.</summary>
     public Transform Entree => entree;
+    /// <summary>Exit anchor: where the next chunk begins (unused for <see cref="ChunkType.Arrivee"/>).</summary>
     public Transform Sortie => sortie;
+    /// <summary>Relative selection weight for the generator's weighted random draw.</summary>
     public float Weight => weight;
+    /// <summary>Whether this chunk may be drawn at difficulty <paramref name="d"/> (inclusive range check).</summary>
     public bool FitsDifficulty(int d) => d >= difficultyMin && d <= difficultyMax;
 
-    /// <summary>Boîte qui englobe tous les colliders solides du bout (pour éviter les chevauchements).</summary>
+    /// <summary>Computes the world-space box enclosing all solid (non-trigger) colliders of the chunk, used to avoid overlaps.</summary>
+    /// <returns>The enclosing bounds, or a zero-size box at the root position if the chunk has no solid collider.</returns>
     public Bounds ComputeBounds()
     {
         Bounds b = new Bounds(transform.position, Vector3.zero);
@@ -53,10 +63,12 @@ public class MapChunk : MonoBehaviour
         return b;
     }
 
-    /// <summary>Place ce bout pour que son Entree tombe exactement sur "anchor" (position + direction).</summary>
+    /// <summary>Moves and rotates this chunk so that its Entree lands exactly on the given pose.</summary>
+    /// <param name="position">Target world position for the Entree.</param>
+    /// <param name="rotation">Target world rotation for the Entree.</param>
     public void AlignEntreeTo(Vector3 position, Quaternion rotation)
     {
-        // Position / rotation de l'Entree par rapport à la racine du bout.
+        // Entree position / rotation relative to the chunk root.
         Vector3 localPos = transform.InverseTransformPoint(entree.position);
         Quaternion localRot = Quaternion.Inverse(transform.rotation) * entree.rotation;
         transform.rotation = rotation * Quaternion.Inverse(localRot);
@@ -64,7 +76,7 @@ public class MapChunk : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    //  Aide visuelle dans la Scene view
+    //  Visual aids in the Scene view
     // ------------------------------------------------------------------
 
     private void OnDrawGizmos()
@@ -75,13 +87,13 @@ public class MapChunk : MonoBehaviour
 
     private void OnDrawGizmosSelected()
     {
-        // Silhouette du joueur (1,8 m) à l'Entree, pour avoir l'échelle en tête.
+        // Player silhouette (1.8 m) at the Entree, to keep the scale in mind.
         if (entree != null)
         {
             Gizmos.color = new Color(0.2f, 1f, 0.3f, 0.5f);
             Gizmos.DrawWireCube(entree.position + Vector3.up * 0.9f, new Vector3(0.5f, 1.8f, 0.5f));
         }
-        // Zone de sol que ce bout doit fournir devant la Sortie.
+        // Floor area this chunk must provide around the Sortie (1 m behind to 1.5 m in front).
         if (sortie != null && type != ChunkType.Arrivee)
         {
             Gizmos.color = new Color(1f, 0.35f, 0.2f, 0.5f);
@@ -91,6 +103,7 @@ public class MapChunk : MonoBehaviour
         }
     }
 
+    // Draws a sphere + forward arrow for an anchor, with a text label in the editor.
     private static void DrawAnchor(Transform t, Color color, string label)
     {
         if (t == null) return;
