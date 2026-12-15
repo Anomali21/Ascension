@@ -118,6 +118,7 @@ public class HandVisual : MonoBehaviour
         if (root == null || fingerJoints == null || thumbJoints == null) return;
         if (inventory == null) inventory = GetComponentInParent<PlayerInventory>();
         Item held = inventory != null && hand != null ? inventory.ItemIn(hand) : null;
+        if (held != null && !held.IsInHand) held = null; // e.g. thrown bar: empty, open hand until it comes back
 
         UpdatePlacement();
         UpdatePose(held);

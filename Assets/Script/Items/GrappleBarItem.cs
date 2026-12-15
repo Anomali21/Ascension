@@ -29,6 +29,9 @@ public class GrappleBarItem : Item
     /// <inheritdoc />
     public override GameObject PreviewModel => barModel;
 
+    /// <summary>The bar is only in the hand when it has not been thrown (flying, stuck or returning = away).</summary>
+    public override bool IsInHand => bar == null;
+
     /// <summary>Where the recalled bar flies back to: slightly below the player's head.</summary>
     public Vector3 ReturnPoint => Owner != null && Owner.Head != null
         ? Owner.Head.position - Vector3.up * 0.3f

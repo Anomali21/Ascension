@@ -51,9 +51,9 @@ public class PlayerInventory : MonoBehaviour
     [Header("VR controls")]
     [Tooltip("The stick must exceed this value to move to another line in the menu.")]
     [SerializeField, Range(0.3f, 1f)] private float stickThreshold = 0.5f;
-    [Tooltip("Aim correction (°). With OpenXR, the controller anchor follows the GRIP, not the pointing direction:\n" +
-             "the Meta SDK corrects it by -60° around X. If items still fly off at an angle, adjust here.")]
-    [SerializeField] private Vector3 aimOffsetEuler = new Vector3(-60f, 0f, 0f);
+    [Tooltip("Aim correction (°). The OVR controller anchor already points along the controller (+Z forward),\n" +
+             "so 0 = throw straight where the controller points. Only adjust if items fly off at an angle.")]
+    [SerializeField] private Vector3 aimOffsetEuler = Vector3.zero;
 
     [Header("Debug")]
     [Tooltip("Logs every item use to the console.")]

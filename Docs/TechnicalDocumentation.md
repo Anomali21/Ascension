@@ -84,6 +84,7 @@ The grab collider is unchanged by the random look, so gameplay is not affected.
 ### 4.1 Model
 - `Item` (abstract): id, display name, colour, icon, charges (−1 = infinite), cooldown, `TryUse → OnUse`, virtual `PreviewModel`, `HasOwnHeldModel`, `Status`.
 - Concrete items: `HammerItem` (melee, animated held model; every monster hit spawns an `ImpactBurst`: short flash + stretched sparks, built in code with `Resources/M_ImpactSpark` + `Tex_SoftDot`), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold), `PitonItem` (places a hold on a wall), `DoubleJumpItem`, `JetItem` (slow fall).
+- VR aiming: `PlayerInventory.AimDirection` uses the controller anchor forward directly (`aimOffsetEuler` = 0, OVR anchor convention). `Item.IsInHand` lets an item leave the fist while staying equipped: the thrown bar is hidden from the hand (open hand) until it returns.
 - `IDamageable`: implemented by monsters, hit by hammer / thrown bar.
 
 ### 4.2 `PlayerInventory`

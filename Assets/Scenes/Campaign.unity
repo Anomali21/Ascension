@@ -1295,7 +1295,7 @@ MonoBehaviour:
       m_Flags: 0
     m_Flags: 0
   stickThreshold: 0.5
-  aimOffsetEuler: {x: -60, y: 0, z: 0}
+  aimOffsetEuler: {x: 0, y: 0, z: 0}
   logUses: 1
 --- !u!114 &1581454181
 MonoBehaviour:

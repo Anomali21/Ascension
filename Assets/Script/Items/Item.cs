@@ -74,6 +74,12 @@ public abstract class Item : MonoBehaviour
     /// <see cref="HandVisual"/> then skips its generic in-fist visual for this item.
     /// </summary>
     public virtual bool HasOwnHeldModel => false;
+
+    /// <summary>
+    /// False while the item is physically away from the hand (e.g. the grapple bar after being thrown).
+    /// <see cref="HandVisual"/> then hides the in-fist visual and opens the hand, even though the item stays equipped.
+    /// </summary>
+    public virtual bool IsInHand => true;
     /// <summary>Remaining charges (-1 = infinite).</summary>
     public int Charges => charges;
     /// <summary>True when the item has unlimited uses.</summary>
