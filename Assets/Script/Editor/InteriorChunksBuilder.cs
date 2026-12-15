@@ -32,6 +32,7 @@ public static class InteriorChunksBuilder
     private const string HoldMatPath = "Assets/Asset/Climbing/Holds/M_Hold.mat";
     private const string ItemsFolder = "Assets/Asset/Prefab/Items/";
     private const string MonsterFolder = "Assets/Asset/Prefab/Monsters/";
+    private const float InsectRespawnDelay = 25f; // seconds before a killed insect reappears in its room
 
     private const float DoorZ = 1.5f; // door wall front face (end of the previous chunk's tunnel)
     private const float T = 0.3f;     // thickness of walls, floors and ceilings
@@ -721,7 +722,7 @@ public static class InteriorChunksBuilder
 
         /// <summary>
         /// Monsters for this room: a <see cref="MonsterZone"/> trigger box (monsters stay in it and only hunt while the
-        /// player is inside) plus one spawner per monster. Monsters do not respawn once killed.
+        /// player is inside) plus one spawner per monster. Insects respawn 25 s after being killed; tentacle monsters do not.
         /// </summary>
         /// <param name="zoneMin">Zone box minimum corner (chunk local).</param>
         /// <param name="zoneMax">Zone box maximum corner (chunk local).</param>
@@ -748,7 +749,8 @@ public static class InteriorChunksBuilder
                 so.FindProperty("monsterPrefab").objectReferenceValue = monster;
                 so.FindProperty("count").intValue = 1;
                 so.FindProperty("radius").floatValue = 0.3f;        // stays clear of the walls
-                so.FindProperty("respawnDelay").floatValue = -1f;   // killed = gone for good
+                // Insects come back 25 s after being killed (keeps rooms lively); tentacle monsters are gone for good.
+                so.FindProperty("respawnDelay").floatValue = kind == "Tentacule" ? -1f : InsectRespawnDelay;
                 so.FindProperty("spawnChance").floatValue = chance;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
