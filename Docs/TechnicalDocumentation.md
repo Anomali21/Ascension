@@ -105,7 +105,7 @@ Each hand holds **one item or nothing**.
 - `Monster` (base, `IDamageable`): health, hit flash, knockback, perception (`HasTarget`: view range, line of sight, memory), confinement to a `MonsterZone`, `HitPlayer` → `PlayerHealth.TakeHit`.
 - `FlyingMonster`: Idle → Chase/orbit → Windup → Dive → Retreat state machine.
 - `TentacleMonster`: crawls on any surface (26-direction raycasts), procedural Bezier tentacles (LineRenderer) that step, anchor and whip the nearest hand/head. Visual: small dark cube body, long tentacles (`tentacleReach` 2.1 m, anchors spread away from the body).
-- `MonsterSpawner` keeps N monsters alive (`respawnDelay` < 0 = no respawn); `spawnChance` (0..1, rolled once at start) makes rare spawners. `TrainingDummy` counts hits. Tentacle monster: 3 HP (3 hammer hits); flying monster ("insect"): 2 HP.
+- `MonsterSpawner` keeps N monsters alive (`respawnDelay` < 0 = no respawn); `spawnChance` (0..1, rolled once at start) makes rare spawners. `TrainingDummy` counts hits. Tentacle monster: 3 HP (3 hammer hits); flying monster ("insect"): 1 HP (dies in one hit).
 - Campaign chunks with monsters (`Chunk.Monsters`: one `MonsterZone` per room + non-respawning spawners): Mur_Zigzag, Mur_Trou, Couloir_Puits (shaft only) = 1 insect; Salle_Haute = 1 insect + tentacle 35 %; Atrium (upper tier) = 1 insect + tentacle 25 %. Start, rest, easy, turn and tube chunks stay monster-free.
 
 ## 6. Player health and feedback
