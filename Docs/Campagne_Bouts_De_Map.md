@@ -82,7 +82,7 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 | `Chunk_Couloir_Puits` | Normal | 2-5 | Le seul couloir étroit, court, qui s'ouvre sur un grand puits |
 | `Chunk_Atrium` | Normal | 3-5 | Très grande salle, deux étages avec une mezzanine (piton) |
 | `Chunk_Tube_Barres` | Normal | 2-5 | Tube vertical traversé de barres qu'on escalade (une tous les 0,75 m) |
-| `Chunk_Repos` / `Chunk_Salle_Repos_Interieure` | Repos | | Checkpoint + Jet + Double saut |
+| `Chunk_Repos` / `Chunk_Salle_Repos_Interieure` | Repos | | Checkpoint + Piton + Double saut |
 | `Chunk_Arrivee` | Arrivee | | Checkpoint + drapeau |
 
 Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. ⚠️ Cela écrase ces prefabs (tes propres bouts, comme `Chunk_Nouveau`, ne sont pas touchés) : copie-les avant si tu les as modifiés.
@@ -98,7 +98,7 @@ Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. 
 ## Bon à savoir
 
 - **Chevauchements et sorties bouchées** : si un bout rentre dans une partie déjà posée (ex : trop de virages du même côté), ou si la sortie du bout précédent donne contre un de ses murs, le générateur essaie un autre bout. Plus tu as de bouts variés, mieux c'est.
-- **Monstres** : tu peux mettre une zone (`MonsterZone`) et un `MonsterSpawner` dans un bout, comme dans `ClimbingMapBuilder`.
+- **Monstres** : mets une zone (`MonsterZone`, boîte trigger qui couvre la salle) et un `MonsterSpawner` par monstre (FlyingMonster = insecte, TentacleMonster). `Respawn Delay` négatif = il ne revient pas une fois tué ; `Spawn Chance` < 1 = monstre rare (ex. 0,3 ≈ une partie sur trois). Les bouts fournis : un insecte dans les murs moyens/durs, et parfois un monstre à tentacules (Salle haute, Atrium). Pas de monstres dans le départ, les salles de repos et les passages étroits.
 - **Checkpoints** : n'importe quel bout peut en contenir un (composant `Checkpoint` + BoxCollider), pas seulement les Repos.
 - **Taille** : garde la silhouette verte (1,8 m) en tête. Dans les bouts fournis, il y a UNE prise tous les 0,65 m (facile) à 0,95 m (dur), en alternant gauche et droite.
 - **Menu principal** : les entrées (texte, scène à charger) se modifient dans l'Inspector de l'objet `MainMenu` de la scène `MainMenu`. Pour ajouter une scène au jeu compilé, lance **Jeu > Mettre à jour les Build Settings** (et ajoute-la dans `GameScenesBuilder.GameScenes`).

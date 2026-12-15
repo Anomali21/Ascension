@@ -91,7 +91,7 @@ public static class ClimbingMapBuilder
         TestItem("DoubleSaut", new Vector3(-4.2f, 1.1f, 0.5f), 0, group);
         // Right of the start.
         TestItem("Barre",      new Vector3(1.8f, 1.1f, 0.5f), 0, group);
-        TestItem("Jet",        new Vector3(3.0f, 1.1f, 0.5f), 2, group);
+        TestItem("Piton",      new Vector3(3.0f, 1.1f, 0.5f), 3, group);
 
         GameScenesBuilder.SetStartingItems("Marteau");
         EditorSceneManager.MarkSceneDirty(group.gameObject.scene);
@@ -148,7 +148,7 @@ public static class ClimbingMapBuilder
         Box("Plateau", new Vector3(0f, 13.85f, 6.75f), new Vector3(8f, 0.3f, 5.5f), ledgeMat, s); // Starts behind the wall (z = 4): no overlap.
         CheckpointZone("Checkpoint_14m", new Vector3(-2.5f, 14f, 5f), s);
         Pickup("Piton", new Vector3(2.5f, 14.6f, 4.5f), 3, s);
-        Pickup("Jet", new Vector3(2.5f, 14.6f, 5.5f), 1, s);
+        Pickup("DoubleSaut", new Vector3(2.5f, 14.6f, 5.5f), 1, s);
     }
 
     // C. Vertical tunnel: 1.8 x 1.8 m interior, centred at (x = 0, z = 7), from 14 to 32 m.
@@ -199,7 +199,7 @@ public static class ClimbingMapBuilder
         Box("Plateforme", new Vector3(4.35f, 31.85f, 8f), new Vector3(6.3f, 0.3f, 6f), ledgeMat, s); // Flush against the tunnel's right wall (x = 1.2).
         CheckpointZone("Checkpoint_32m", new Vector3(4.5f, 32f, 7f), s);
         Pickup("Piton", new Vector3(6f, 32.6f, 6f), 3, s);
-        Pickup("Jet", new Vector3(6.5f, 32.6f, 7f), 1, s);
+        Pickup("DoubleSaut", new Vector3(6.5f, 32.6f, 7f), 1, s);
     }
 
     // E. Final pillar: front face at z = 11, from 32 to 50 m. F. Summit.

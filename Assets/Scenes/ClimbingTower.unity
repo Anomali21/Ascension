@@ -5127,7 +5127,7 @@ GameObject:
   - component: {fileID: 794075156}
   - component: {fileID: 794075157}
   m_Layer: 0
-  m_Name: Ramasser_Jet
+  m_Name: Ramasser_Piton
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5160,8 +5160,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 300dc011ea23a4b46a44ee17c69bf564, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  itemPrefab: {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
-  amount: 2
+  itemPrefab: {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
+  amount: 3
   pickupRadius: 0.6
   respawnDelay: 5
   visualSize: 0.35
@@ -7532,7 +7532,7 @@ GameObject:
   - component: {fileID: 1173794579}
   - component: {fileID: 1173794580}
   m_Layer: 0
-  m_Name: Ramasser_Jet
+  m_Name: Ramasser_DoubleSaut
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7565,7 +7565,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 300dc011ea23a4b46a44ee17c69bf564, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  itemPrefab: {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
+  itemPrefab: {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   amount: 1
   pickupRadius: 0.6
   respawnDelay: 20
@@ -10367,7 +10367,7 @@ GameObject:
   - component: {fileID: 1573237471}
   - component: {fileID: 1573237472}
   m_Layer: 0
-  m_Name: Ramasser_Jet
+  m_Name: Ramasser_DoubleSaut
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -10400,7 +10400,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 300dc011ea23a4b46a44ee17c69bf564, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  itemPrefab: {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
+  itemPrefab: {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   amount: 1
   pickupRadius: 0.6
   respawnDelay: 20
@@ -10434,6 +10434,8 @@ MonoBehaviour:
   mantleForward: 0.4
   enableStickWalk: 1
   walkSpeed: 2
+  snapTurnAngle: 45
+  snapTurnThreshold: 0.7
   respawnBelowY: -20
   respawnFallDistance: 8
 --- !u!143 &1581454175

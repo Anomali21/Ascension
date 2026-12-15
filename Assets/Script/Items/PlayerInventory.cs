@@ -355,12 +355,23 @@ public class PlayerInventory : MonoBehaviour
     {
         if (menuHand != null) return false; // the player is choosing an item: no action
         Item item = IsDesktop || hand == null ? rightItem : ItemIn(hand);
-        if (item == null) return false;
         var ctx = new ItemUseContext
         {
             Inventory = this, Locomotion = locomotion, Head = head,
             Hand = hand, Origin = origin, Direction = direction.normalized,
         };
+        if (item == null)
+        {
+            // Empty hand: an item away from the player may answer (e.g. recalling the thrown bar into this hand).
+            foreach (Item it in items)
+            {
+                if (!it.OnEmptyHandUse(ctx)) continue;
+                if (logUses) Debug.Log($"[Inventaire] {it.DisplayName} : rappelé (main vide)");
+                Changed?.Invoke();
+                return true;
+            }
+            return false;
+        }
         bool used = item.TryUse(ctx);
         if (logUses) Debug.Log($"[Inventaire] {item.DisplayName} : {(used ? "utilisé" : "impossible maintenant")}");
         Changed?.Invoke();

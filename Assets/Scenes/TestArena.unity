@@ -949,7 +949,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1001 &77324449
@@ -1159,7 +1158,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1 &100550307
@@ -1736,7 +1734,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1001 &180751976
@@ -4682,7 +4679,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1001 &582764505
@@ -6461,56 +6457,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 769240671}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &794495364
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 794495365}
-  - component: {fileID: 794495366}
-  m_Layer: 0
-  m_Name: Ramasser_Jet
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &794495365
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 794495364}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.25, y: 1.2, z: -3}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1011080750}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &794495366
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 794495364}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 300dc011ea23a4b46a44ee17c69bf564, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  itemPrefab: {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
-  amount: 0
-  pickupRadius: 0.6
-  respawnDelay: 3
-  visualSize: 0.35
-  groundSearch: 4
 --- !u!1001 &799319456
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7722,7 +7668,6 @@ Transform:
   - {fileID: 530318109}
   - {fileID: 265911097}
   - {fileID: 271389893}
-  - {fileID: 794495365}
   - {fileID: 170061249}
   - {fileID: 41358638}
   - {fileID: 769240672}
@@ -7781,7 +7726,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1001 &1020571708
@@ -8210,7 +8154,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1 &1103174933
@@ -13320,6 +13263,8 @@ MonoBehaviour:
   mantleForward: 0.4
   enableStickWalk: 1
   walkSpeed: 2
+  snapTurnAngle: 45
+  snapTurnThreshold: 0.7
   respawnBelowY: -20
   respawnFallDistance: 8
 --- !u!143 &1581454175
@@ -13506,7 +13451,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   equipFirstItem: 0
   useAction:
@@ -14364,7 +14308,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1 &1671603374
@@ -14505,7 +14448,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1 &1683555998
@@ -14668,7 +14610,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   size: {x: 1.5, y: 1, z: 1.5}
 --- !u!1001 &1717175910

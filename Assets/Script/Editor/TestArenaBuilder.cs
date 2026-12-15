@@ -12,7 +12,7 @@ using UnityEngine;
 /// <item>Holds &amp; stamina: wall covered with holds, ledges, pads to refill/drain stamina.</item>
 /// <item>Flat surfaces &amp; mantling: 1.2 / 2 / 3 m blocks, slopes at 20, 35 and 50 degrees.</item>
 /// <item>Items: every pickup, a bare wall (piton) and a distant wall (bar).</item>
-/// <item>Falling: 20 m tower plus a "go to the top" pad (jet, double jump, catching a ledge).</item>
+/// <item>Falling: 20 m tower plus a "go to the top" pad (double jump, catching a ledge).</item>
 /// <item>Monsters: training dummy (hammer) and pads that spawn each monster type.</item>
 /// <item>Tentacle monster room: closed room (its monster ZONE) with holds on the walls and ceiling.</item>
 /// <item>Effects &amp; death: light hit / heavy hit / death pads.</item>
@@ -28,7 +28,7 @@ public static class TestArenaBuilder
     private const string MatFolder = "Assets/Asset/Climbing/Map";
 
     // Item prefab name suffixes (Item_xxx): spawned as pickups in zone 3 and assigned to every debug pad's item list.
-    private static readonly string[] AllItems = { "Piton", "DoubleSaut", "Barre", "Jet", "Marteau" };
+    private static readonly string[] AllItems = { "Piton", "DoubleSaut", "Barre", "Marteau" };
 
     // Build state shared by the helper methods during a single Build() call.
     private static Transform root;
@@ -134,7 +134,7 @@ public static class TestArenaBuilder
     private static void Zone4_Fall(Vector3 o)
     {
         Transform z = Group("4_Chute", o);
-        Label("4. CHUTE\njet, double saut, rattrapage", o + new Vector3(-3f, 4f, 0f), 0.25f, z);
+        Label("4. CHUTE\ndouble saut, rattrapage", o + new Vector3(-3f, 4f, 0f), 0.25f, z);
         ZoneLight(o + new Vector3(-3f, 5f, 0f), z, 12f);
         Box("Tour", o + new Vector3(2f, 10f, 0f), new Vector3(3f, 20f, 3f), wallMat, z);
         // Holds on the west face (towards the centre), alternating left/right, plus catch ledges.

@@ -83,8 +83,8 @@ The grab collider is unchanged by the random look, so gameplay is not affected.
 
 ### 4.1 Model
 - `Item` (abstract): id, display name, colour, icon, charges (−1 = infinite), cooldown, `TryUse → OnUse`, virtual `PreviewModel`, `HasOwnHeldModel`, `Status`.
-- Concrete items: `HammerItem` (melee, animated held model; every monster hit spawns an `ImpactBurst`: short flash + stretched sparks, built in code with `Resources/M_ImpactSpark` + `Tex_SoftDot`), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold), `PitonItem` (places a hold on a wall), `DoubleJumpItem`, `JetItem` (slow fall).
-- VR aiming: `PlayerInventory.AimDirection` uses the controller anchor forward directly (`aimOffsetEuler` = 0, OVR anchor convention). `Item.IsInHand` lets an item leave the fist while staying equipped: the thrown bar is hidden from the hand (open hand) until it returns.
+- Concrete items: `HammerItem` (melee, animated held model; every monster hit spawns an `ImpactBurst`: short flash + stretched sparks, built in code with `Resources/M_ImpactSpark` + `Tex_SoftDot`), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold; throwing empties the hand so it can climb, and pressing use with an EMPTY hand — `Item.OnEmptyHandUse` — recalls the bar into that hand), `PitonItem` (places a hold on a wall), `DoubleJumpItem`. (The former `JetItem` slow-fall item was removed from the game.)
+- VR aiming: `PlayerInventory.AimDirection` uses the controller anchor forward directly (`aimOffsetEuler` = 0, OVR anchor convention). Placement raycasts (piton, bar stuck at point-blank) use `Item.RaycastFromHand`, which starts 0.35 m behind the hand: a VR controller pushed into a wall would otherwise make the ray start inside the collider and hit a face deep inside the wall. `Item.IsInHand` lets an item leave the fist while staying equipped: the thrown bar is hidden from the hand (open hand) until it returns.
 - `IDamageable`: implemented by monsters, hit by hammer / thrown bar.
 
 ### 4.2 `PlayerInventory`
@@ -105,7 +105,8 @@ Each hand holds **one item or nothing**.
 - `Monster` (base, `IDamageable`): health, hit flash, knockback, perception (`HasTarget`: view range, line of sight, memory), confinement to a `MonsterZone`, `HitPlayer` → `PlayerHealth.TakeHit`.
 - `FlyingMonster`: Idle → Chase/orbit → Windup → Dive → Retreat state machine.
 - `TentacleMonster`: crawls on any surface (26-direction raycasts), procedural Bezier tentacles (LineRenderer) that step, anchor and whip the nearest hand/head. Visual: small dark cube body, long tentacles (`tentacleReach` 2.1 m, anchors spread away from the body).
-- `MonsterSpawner` keeps N monsters alive; `TrainingDummy` counts hits.
+- `MonsterSpawner` keeps N monsters alive (`respawnDelay` < 0 = no respawn); `spawnChance` (0..1, rolled once at start) makes rare spawners. `TrainingDummy` counts hits. Tentacle monster: 3 HP (3 hammer hits); flying monster ("insect"): 2 HP.
+- Campaign chunks with monsters (`Chunk.Monsters`: one `MonsterZone` per room + non-respawning spawners): Mur_Zigzag, Mur_Trou, Couloir_Puits (shaft only) = 1 insect; Salle_Haute = 1 insect + tentacle 35 %; Atrium (upper tier) = 1 insect + tentacle 25 %. Start, rest, easy, turn and tube chunks stay monster-free.
 
 ## 6. Player health and feedback
 - `PlayerHealth`: hits drain hand stamina; lethal hits/falls → death → `RespawnMenu` (world-space TextMesh menu). Events: `Hit`, `Died`, `Respawned`.
@@ -172,7 +173,6 @@ Manual VR checks recommended after changes to hands/locomotion (see `Docs/Tests_
 ## 12. Known limitations / technical debt
 - `TentacleMonster` / `FlyingMonster` call `RaycastAll` / `GetComponentsInChildren` every frame (GC allocations); a falling tentacle monster is not clamped to its zone. `TentacleMonster.Awake` forces `lethalHits = true`, overriding the Inspector.
 - `GrappleBarItem` with finite charges consumes a charge on both throw and recall.
-- `JetItem`: if the item is destroyed mid-effect, the flame stays and the charge is not consumed.
 - `ThrownBar.OnCollisionEnter` is likely dead code (kinematic body).
 - `PlayerInventory.Changed` has no subscribers (UI polls each frame).
 - `CampaignGenerator`: first chunk bounds may be computed before `Physics.SyncTransforms`; rejected chunks stay in `prefabOf`.

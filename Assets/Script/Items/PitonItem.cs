@@ -31,7 +31,8 @@ public class PitonItem : Item
     /// <inheritdoc />
     protected override bool OnUse(ItemUseContext ctx)
     {
-        if (!RaycastSolid(ctx, ctx.Origin, ctx.Direction, range, out RaycastHit hit)) return false;
+        // From slightly behind the hand: in VR the controller is often pushed into the wall when placing a piton.
+        if (!RaycastFromHand(ctx, ctx.Origin, ctx.Direction, range, out RaycastHit hit)) return false;
 
         // The piton "sticks out" of the surface: its up axis follows the surface normal.
         // On a wall, its forward (+Z, ring side) points downward so the ring hangs.

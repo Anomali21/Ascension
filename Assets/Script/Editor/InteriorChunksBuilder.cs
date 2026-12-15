@@ -31,6 +31,7 @@ public static class InteriorChunksBuilder
     private const string HoldPrefabPath = "Assets/Asset/Prefab/ClimbHold_Rock.prefab";
     private const string HoldMatPath = "Assets/Asset/Climbing/Holds/M_Hold.mat";
     private const string ItemsFolder = "Assets/Asset/Prefab/Items/";
+    private const string MonsterFolder = "Assets/Asset/Prefab/Monsters/";
 
     private const float DoorZ = 1.5f; // door wall front face (end of the previous chunk's tunnel)
     private const float T = 0.3f;     // thickness of walls, floors and ceilings
@@ -172,14 +173,14 @@ public static class InteriorChunksBuilder
         c.Save();
     }
 
-    /// <summary>Small rest room: checkpoint plus jet and double-jump pickups.</summary>
+    /// <summary>Small rest room: checkpoint plus piton and double-jump pickups.</summary>
     private static void BuildRest()
     {
         var c = new Chunk("Chunk_Repos", MapChunk.ChunkType.Repos, 1, 5, 1f, 7);
         const float hw = 4f, exitZ = 7f, ceil = 4.5f;
         FlatRoom(c, hw, exitZ, ceil);
         c.Checkpoint(new Vector3(0f, 0f, 4.2f));
-        c.Pickup("Jet", new Vector3(-2.5f, 0.6f, 4.2f), 1);
+        c.Pickup("Piton", new Vector3(-2.5f, 0.6f, 4.2f), 2);
         c.Pickup("DoubleSaut", new Vector3(2.5f, 0.6f, 4.2f), 1);
         c.CeilingLamp(new Vector3(0f, ceil, 4.2f));
         c.Sortie(new Vector3(0f, 0f, exitZ), 0f);
@@ -193,7 +194,7 @@ public static class InteriorChunksBuilder
         const float hw = 5f, exitZ = 9f, ceil = 5f;
         FlatRoom(c, hw, exitZ, ceil);
         c.Checkpoint(new Vector3(0f, 0f, 5f));
-        c.Pickup("Jet", new Vector3(-3.5f, 0.6f, 4f), 1);
+        c.Pickup("Piton", new Vector3(-3.5f, 0.6f, 4f), 2);
         c.Pickup("DoubleSaut", new Vector3(3.5f, 0.6f, 4f), 1);
         c.Prefab("Lanterne_Sol", new Vector3(-4f, 0f, 7.5f), 0f);
         c.Prefab("Lanterne_Sol", new Vector3(4f, 0f, 7.5f), 0f);
@@ -214,7 +215,7 @@ public static class InteriorChunksBuilder
         ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
         // Short hold-free band above the ledge: a first, easy use of the bar (or a piton).
         c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.65f, 0.5f, 4.7f, 6.2f);
-        c.Pickup("Jet", new Vector3(-3.5f, 0.6f, 2.8f), 1);
+        c.Pickup("DoubleSaut", new Vector3(-3.5f, 0.6f, 2.8f), 1);
         c.Pickup("Piton", new Vector3(3.5f, 0.6f, 2.8f), 2);
         c.Ledge(new Vector3(-2.2f, 4f, wallZ - 0.3f), 2f);
         c.CeilingLamp(new Vector3(0f, ceil, 3.5f));
@@ -235,6 +236,7 @@ public static class InteriorChunksBuilder
         c.Pickup("Piton", new Vector3(-3.5f, 0.6f, 2.8f), 2);
         c.Ledge(new Vector3(2.2f, 3.5f, wallZ - 0.3f), 2f);
         c.Ledge(new Vector3(-2.2f, 7f, wallZ - 0.3f), 2f);
+        c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, wallZ), ("Insecte", new Vector3(0f, 6f, 3f), 1f));
         c.CeilingLamp(new Vector3(-2f, ceil, 3.5f));
         c.WallLamp(new Vector3(-hw, 5f, 3.5f), -90f);
         c.WallLamp(new Vector3(hw, top + 0.2f, 6.5f), 90f);
@@ -252,6 +254,7 @@ public static class InteriorChunksBuilder
         c.Pickup("DoubleSaut", new Vector3(-3f, 0.6f, 3f), 1);
         c.Ledge(new Vector3(0f, 3.4f, wallZ - 0.3f), 2f);
         c.Pickup("Piton", new Vector3(2f, 0.6f, 3f), 3);
+        c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, wallZ), ("Insecte", new Vector3(0f, 7f, 3f), 1f));
         c.CeilingLamp(new Vector3(0f, ceil, 3.5f));
         c.WallLamp(new Vector3(-hw, 6f, 4f), -90f);
         c.Sortie(new Vector3(0f, top, exitZ), 0f);
@@ -298,8 +301,11 @@ public static class InteriorChunksBuilder
         // Hold-free band above the ledge: bar or piton needed.
         c.Holds(-4.5f, 4.5f, 0.9f, top - 0.3f, wallZ, 0.8f, 0.9f, 5.2f, 7.0f);
         c.Pickup("Piton", new Vector3(-5f, 0.6f, 4f), 2);
-        c.Pickup("Jet", new Vector3(5f, 0.6f, 4f), 1);
+        c.Pickup("DoubleSaut", new Vector3(5f, 0.6f, 4f), 1);
         c.Ledge(new Vector3(-3f, 4.5f, wallZ - 0.3f), 2.4f);
+        // One insect, and sometimes (35 %) a tentacle monster on the floor near the wall.
+        c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, wallZ),
+                   ("Insecte", new Vector3(2f, 6f, 6f), 1f), ("Tentacule", new Vector3(-3f, 0.5f, 8.5f), 0.35f));
         c.CeilingLamp(new Vector3(-3f, ceil, 5f));
         c.CeilingLamp(new Vector3(3f, ceil, 8f));
         c.WallLamp(new Vector3(-hw, top + 0.2f, 12.25f), -90f);
@@ -336,6 +342,8 @@ public static class InteriorChunksBuilder
         c.Holds(-3f, 3f, 0.9f, top - 0.3f, wallZ, 0.85f, 0.9f, 4.8f, 6.6f);
         c.Pickup("DoubleSaut", new Vector3(4f, 0.6f, 9f), 1);
         c.Ledge(new Vector3(2f, 4f, wallZ - 0.3f), 2f);
+        // Shaft only (the narrow corridor stays monster-free).
+        c.Monsters(new Vector3(-hw, 0f, corrEnd + T), new Vector3(hw, top + 1f, wallZ), ("Insecte", new Vector3(0f, 5f, 8.5f), 1f));
         c.CeilingLamp(new Vector3(0f, ceil, 9f));
         c.WallLamp(new Vector3(-hw, top + 0.2f, 12.25f), -90f);
         c.WallLamp(new Vector3(hw, 2f, 8.5f), 90f);
@@ -363,7 +371,10 @@ public static class InteriorChunksBuilder
         c.ExitTunnel(new Vector3(0f, top, exitZ), 0f, -hw - T, hw + T, 0f, ceil - top + T);
 
         c.Pickup("Piton", new Vector3(-5f, mezz + 0.6f, 9.5f), 2);
-        c.Pickup("Jet", new Vector3(5f, mezz + 0.6f, 9.5f), 1);
+        c.Pickup("DoubleSaut", new Vector3(5f, mezz + 0.6f, 9.5f), 1);
+        // Upper tier only: one insect, and sometimes (25 %) a tentacle monster on the mezzanine.
+        c.Monsters(new Vector3(-hw, mezz, wall1Z), new Vector3(hw, top + 1f, wall2Z),
+                   ("Insecte", new Vector3(-2f, mezz + 4f, 9.5f), 1f), ("Tentacule", new Vector3(2f, mezz + 0.5f, 10f), 0.25f));
         c.CeilingLamp(new Vector3(-4f, ceil, 5f));
         c.CeilingLamp(new Vector3(4f, ceil, 10f));
         c.WallLamp(new Vector3(-hw, mezz + 0.2f, 9.5f), -90f);
@@ -609,6 +620,41 @@ public static class InteriorChunksBuilder
             so.FindProperty("itemPrefab").objectReferenceValue = item;
             so.FindProperty("amount").intValue = amount;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Monsters for this room: a <see cref="MonsterZone"/> trigger box (monsters stay in it and only hunt while the
+        /// player is inside) plus one spawner per monster. Monsters do not respawn once killed.
+        /// </summary>
+        /// <param name="zoneMin">Zone box minimum corner (chunk local).</param>
+        /// <param name="zoneMax">Zone box maximum corner (chunk local).</param>
+        /// <param name="spawns">Each spawn: monster ("Insecte" = flying, "Tentacule"), local position, chance (0..1).</param>
+        public void Monsters(Vector3 zoneMin, Vector3 zoneMax, params (string kind, Vector3 pos, float chance)[] spawns)
+        {
+            var zone = new GameObject("Zone_Monstres");
+            zone.transform.SetParent(root.transform, false);
+            zone.transform.localPosition = (zoneMin + zoneMax) / 2f;
+            var box = zone.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = zoneMax - zoneMin;
+            zone.AddComponent<MonsterZone>();
+
+            foreach (var (kind, pos, chance) in spawns)
+            {
+                string path = MonsterFolder + (kind == "Tentacule" ? "TentacleMonster" : "FlyingMonster") + ".prefab";
+                var monster = AssetDatabase.LoadAssetAtPath<Monster>(path);
+                if (monster == null) { Debug.LogWarning("Monstre introuvable : " + path); continue; }
+                var g = new GameObject("Monstre_" + kind);
+                g.transform.SetParent(zone.transform.parent, false);
+                g.transform.localPosition = pos;
+                var so = new SerializedObject(g.AddComponent<MonsterSpawner>());
+                so.FindProperty("monsterPrefab").objectReferenceValue = monster;
+                so.FindProperty("count").intValue = 1;
+                so.FindProperty("radius").floatValue = 0.3f;        // stays clear of the walls
+                so.FindProperty("respawnDelay").floatValue = -1f;   // killed = gone for good
+                so.FindProperty("spawnChance").floatValue = chance;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         /// <summary>Exit point ("Sortie") where the next chunk is attached.</summary>

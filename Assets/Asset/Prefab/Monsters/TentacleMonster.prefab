@@ -1555,7 +1555,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d20899844ea8d8944a07d0290d185a5a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 4
+  maxHealth: 3
   staminaDamage: 0.45
   playerKnockback: 3
   lethalHits: 1

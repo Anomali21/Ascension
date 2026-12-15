@@ -117,6 +117,14 @@ public abstract class Item : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Called when the player presses "use" with an EMPTY hand (no item equipped in it). Lets an item that is away
+    /// from the player react, e.g. the thrown grapple bar is recalled into that hand. Charges and cooldown are not used.
+    /// </summary>
+    /// <param name="ctx">Use context; <see cref="ItemUseContext.Hand"/> is the empty hand.</param>
+    /// <returns>True if the item handled the press (the inventory then stops looking at other items).</returns>
+    public virtual bool OnEmptyHandUse(ItemUseContext ctx) => false;
+
     /// <summary>Item-specific behavior.</summary>
     /// <param name="ctx">Use context.</param>
     /// <returns>True if the use succeeded; false leaves cooldown and charges untouched.</returns>
@@ -153,6 +161,23 @@ public abstract class Item : MonoBehaviour
         hit = default;
         return false;
     }
+
+    /// <summary>How far behind the hand <see cref="RaycastFromHand"/> starts its ray (m).</summary>
+    protected const float HandRayBackoff = 0.35f;
+
+    /// <summary>
+    /// Like <see cref="RaycastSolid"/>, but robust when the hand is already pushed INTO a wall (common in VR: the
+    /// controller is pressed against the surface). A ray starting inside a collider does not see that collider and
+    /// would hit a surface deep inside the wall, so the ray starts <see cref="HandRayBackoff"/> m behind the hand.
+    /// </summary>
+    /// <param name="ctx">Use context (identifies the player to ignore).</param>
+    /// <param name="origin">Hand position.</param>
+    /// <param name="dir">Aim direction (normalized).</param>
+    /// <param name="range">Maximum distance in front of the hand (m).</param>
+    /// <param name="hit">Nearest solid hit; its distance is measured from the backed-off start.</param>
+    /// <returns>True if a solid surface lies between the backed-off start and <paramref name="range"/> m past the hand.</returns>
+    protected static bool RaycastFromHand(ItemUseContext ctx, Vector3 origin, Vector3 dir, float range, out RaycastHit hit)
+        => RaycastSolid(ctx, origin - dir * HandRayBackoff, dir, range + HandRayBackoff, out hit);
 
     /// <summary>Adds charges (picking up an item the player already owns). No effect on infinite items.</summary>
     /// <param name="amount">Number of charges to add.</param>

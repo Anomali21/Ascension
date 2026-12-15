@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Metal grapple bar. First use THROWS it (it sticks into a surface and becomes a climbable hold, see
-/// <see cref="ThrownBar"/>); second use RECALLS it (it flies back to the player). Only one bar exists at a time.
+/// Metal grapple bar. Use THROWS it (it sticks into a surface and becomes a climbable hold, see
+/// <see cref="ThrownBar"/>) and the throwing hand becomes EMPTY (free to climb). Pressing use with an empty hand
+/// RECALLS it: it flies back into that hand. Only one bar exists at a time.
 /// </summary>
 /// <remarks>
 /// Gotcha: recalling the bar while hanging on it makes the player let go (the hold is disabled).
@@ -37,39 +38,82 @@ public class GrappleBarItem : Item
         ? Owner.Head.position - Vector3.up * 0.3f
         : transform.position;
 
+    private ClimbHand returnHand; // hand that receives the bar when it comes back (null = stays in the inventory)
+
     /// <inheritdoc />
     protected override bool OnUse(ItemUseContext ctx)
     {
-        if (bar != null) { bar.Recall(); return true; }
+        if (bar != null) { RecallInto(ctx.Hand); return true; } // re-equipped from the menu while away
 
         bar = barPrefab != null ? Instantiate(barPrefab) : BuildBar();
+        // The throwing hand is now empty and free to climb; it gets the bar back if it auto-returns (miss, monster hit).
+        returnHand = HandFor(ctx.Hand);
+        if (Owner != null) Owner.Equip(returnHand, null);
+        Throw(ctx);
+        return true;
+    }
+
+    /// <summary>
+    /// "Use" pressed with an EMPTY hand while the bar is away: recalls it into that hand.
+    /// </summary>
+    /// <param name="ctx">Use context; <see cref="ItemUseContext.Hand"/> is the empty hand.</param>
+    /// <returns>True if the bar was away and is now returning.</returns>
+    public override bool OnEmptyHandUse(ItemUseContext ctx)
+    {
+        if (bar == null || bar.CurrentState == ThrownBar.State.Returning) return false;
+        RecallInto(ctx.Hand);
+        return true;
+    }
+
+    /// <summary>Starts the recall and remembers which hand will receive the bar.</summary>
+    private void RecallInto(ClimbHand hand)
+    {
+        returnHand = HandFor(hand);
+        bar.Recall();
+    }
+
+    /// <summary>Desktop always uses the right hand's item slot; VR uses the actual hand.</summary>
+    private ClimbHand HandFor(ClimbHand hand) =>
+        Owner != null && (Owner.IsDesktop || hand == null) ? Owner.RightHand : hand;
+
+    /// <summary>Spawns and launches the bar along the aim (or sticks it at once into a wall right in front).</summary>
+    private void Throw(ItemUseContext ctx)
+    {
         bar.name = "Barre (lancée)";
         Collider body = ctx.Locomotion != null ? ctx.Locomotion.GetComponent<CharacterController>() : null;
 
         // Wall very close: stick the bar immediately (otherwise it would spawn INSIDE the wall).
         float spawnDistance = 0.6f;
-        if (RaycastSolid(ctx, ctx.Origin, ctx.Direction, spawnDistance + barLength, out RaycastHit hit))
+        // From slightly behind the hand, so a hand already pushed into the wall still finds the wall's surface.
+        if (RaycastFromHand(ctx, ctx.Origin, ctx.Direction, spawnDistance + barLength, out RaycastHit hit))
         {
             bar.Launch(this, ctx.Direction * throwSpeed, barLength / 2f, body);
             bar.StickAt(hit.point, ctx.Direction);
-            return true;
+            return;
         }
 
         bar.transform.position = ctx.Origin + ctx.Direction * (spawnDistance + barLength / 2f);
         bar.Launch(this, ctx.Direction * throwSpeed, barLength / 2f, body);
-        return true;
     }
 
-    /// <summary>Called by the bar once it has returned to the player; frees the slot for a new throw.</summary>
+    /// <summary>
+    /// Called by the bar once it has returned to the player; frees the slot for a new throw and puts the bar
+    /// back in the hand that recalled it (if that hand is still empty and not gripping a hold).
+    /// </summary>
     /// <param name="returned">The bar that came back (ignored if it is not the current one).</param>
     public void OnBarReturned(ThrownBar returned)
     {
-        if (returned == bar) bar = null;
+        if (returned != bar) return;
+        bar = null;
+        ClimbHand hand = returnHand;
+        returnHand = null;
+        if (Owner == null || hand == null || Owner.HandHolding(this) != null) return; // already equipped somewhere
+        if (Owner.ItemIn(hand) == null && !hand.IsGrabbing) Owner.Equip(hand, this);
     }
 
-    /// <summary>Bar state: ready / stuck (E = recall) / flying / returning (French UI strings).</summary>
+    /// <summary>Bar state: ready / stuck (empty-hand use = recall) / flying / returning (French UI strings).</summary>
     public override string Status => bar == null ? "prête"
-        : bar.CurrentState == ThrownBar.State.Stuck ? "plantée (E = rappel)"
+        : bar.CurrentState == ThrownBar.State.Stuck ? "plantée (main vide + E/gâchette = rappel)"
         : bar.CurrentState == ThrownBar.State.Flying ? "en vol" : "revient";
 
     private void OnDestroy()

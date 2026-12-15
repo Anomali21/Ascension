@@ -2556,6 +2556,8 @@ MonoBehaviour:
   mantleForward: 0.4
   enableStickWalk: 1
   walkSpeed: 2
+  snapTurnAngle: 45
+  snapTurnThreshold: 0.7
   respawnBelowY: -20
   respawnFallDistance: 8
 --- !u!143 &1581454175
@@ -2742,7 +2744,6 @@ MonoBehaviour:
   - {fileID: 927973488005951425, guid: fa1e2ea243c649041b25058d69ab28a2, type: 3}
   - {fileID: 6380029562736732047, guid: 552c2bc9029c1a8438d7c06acc68d4e5, type: 3}
   - {fileID: 5129566786496857528, guid: 240739caffe4a8b4c855e10265638c0b, type: 3}
-  - {fileID: 1850284087197299676, guid: 5f9edda2c67eb614daf0f39a576b229c, type: 3}
   - {fileID: 8586783399203634164, guid: 6ac5d87973070664790b307a703781fd, type: 3}
   equipFirstItem: 0
   useAction:

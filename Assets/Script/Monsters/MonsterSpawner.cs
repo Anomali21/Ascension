@@ -17,12 +17,17 @@ public class MonsterSpawner : MonoBehaviour
     [SerializeField] private float radius = 2f;
     [Tooltip("Delay before a dead monster is replaced (seconds). Negative = never.")]
     [SerializeField] private float respawnDelay = 10f;
+    [Tooltip("Chance (0..1) that this spawner is active at all, rolled once at start. 1 = always.\n" +
+             "Use it for rare monsters (e.g. 0.3 = present in about one game out of three).")]
+    [Range(0f, 1f)] [SerializeField] private float spawnChance = 1f;
 
     private readonly List<Monster> alive = new List<Monster>();
     private float nextSpawnTime;
 
     private void Start()
     {
+        // Rare spawner: roll once; when it fails, the spawner switches itself off for the whole game.
+        if (spawnChance < 1f && Random.value > spawnChance) { enabled = false; return; }
         for (int i = 0; i < count; i++) Spawn();
     }
 

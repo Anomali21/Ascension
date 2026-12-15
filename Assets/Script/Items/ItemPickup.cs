@@ -14,7 +14,7 @@ using UnityEngine;
 /// </remarks>
 public class ItemPickup : MonoBehaviour
 {
-    [Tooltip("The item prefab (Item_Piton, Item_Jet...).")]
+    [Tooltip("The item prefab (Item_Piton, Item_Barre...).")]
     [SerializeField] private Item itemPrefab;
     [Tooltip("Charges added if the player already owns this item (0 = the prefab's charges).")]
     [SerializeField] private int amount = 0;
