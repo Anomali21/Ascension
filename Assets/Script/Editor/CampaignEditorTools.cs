@@ -40,7 +40,26 @@ public static class CampaignEditorTools
         AddToLibrary(prefab);
         Selection.activeObject = prefab;
         AssetDatabase.OpenAsset(prefab); // Open the prefab so the user can edit it right away.
+        FocusSceneViewOnPrefabStage();
         Debug.Log($"[Campagne] Nouveau bout créé : {path}. Modifie-le, puis lance la scène Campagne.");
+    }
+
+    /// <summary>
+    /// Brings the Scene view to the front (prefab mode is only drawn there, never in the Game view),
+    /// selects the root of the opened prefab and frames it.
+    /// Deferred by one editor tick so the prefab stage is fully loaded.
+    /// </summary>
+    public static void FocusSceneViewOnPrefabStage()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            var stage = UnityEditor.SceneManagement.PrefabStageUtility.GetCurrentPrefabStage();
+            if (stage == null) return;
+            SceneView sv = SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView : EditorWindow.GetWindow<SceneView>();
+            sv.Focus();
+            Selection.activeGameObject = stage.prefabContentsRoot;
+            sv.FrameSelected();
+        };
     }
 
     /// <summary>

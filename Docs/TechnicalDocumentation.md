@@ -129,9 +129,11 @@ Each hand holds **one item or nothing**.
 | Escalade > Créer le kit de construction | `MapKitBuilder` | `Assets/Asset/Prefab/MapKit/`: Bloc_1m, Mur_2x3, Sol_4x4, Pilier, Rebord_2m, Escalier, Mur_Escalade_2x3, Lampe_Murale, Lampe_Plafond, Lanterne_Sol, Checkpoint, Zone_Sombre. **Pivots on the ground**, walls face −Z, lights have no shadows |
 | Escalade > Générer les textures murs et sol | `MapTextureGenerator` | `Tex_Roche`, `Tex_Dalles` (+ `_Normal`), applied to `M_Map_Mur`, `M_Map_Tunnel`, `M_Map_Sol` |
 | Escalade > Créer les formes de prises | `HoldShapesBuilder` | 6 hold meshes + `M_Hold` in `Assets/Asset/Climbing/Holds/`, wired into `ClimbHold_Rock.prefab` |
+| Escalade > Prises : coller automatiquement au décor / Coller les prises sélectionnées au décor (Alt+H) | `HoldSnapper` | A hold moved in the Scene view (scene or prefab mode) is snapped on mouse release: back on the nearest solid collider within 1.5 m, facing away from it (undoable) |
 | Escalade > Appliquer l'ambiance claire / sombre | `DarkAmbiance` | Applies the `Bright` / `Dark` preset + headlamp to the open scene |
 | Escalade > Construire la map de test (tour) | `ClimbingMapBuilder` | `ClimbingTower` map (sections A–F, seed 42) |
 | Escalade > Construire l'aire d'essais | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
+| Campagne > Nouveau bout de map (modèle) | `CampaignEditorTools.NewChunk` | Template chunk opened in prefab mode; the Scene view is focused and framed on it (prefab mode is never drawn in the Game view) |
 | Campagne > Créer les bouts intérieurs | `InteriorChunksBuilder` | 4 interior chunks in `Assets/Asset/Prefab/Chunks/` + library refresh |
 | Campagne > … | `CampaignEditorTools` | Chunk template, example chunks, library refresh, Campaign scene; custom `MapChunk` inspector with validation |
 | Jeu > … | `GameScenesBuilder` | MainMenu scene and Build Settings order |

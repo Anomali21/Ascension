@@ -110,6 +110,8 @@ public class HandVisual : MonoBehaviour
 
     private void LateUpdate()
     {
+        // After a script reload during Play mode, the non-serialized hierarchy references are lost: stay idle instead of throwing every frame.
+        if (root == null || fingerJoints == null || thumbJoints == null) return;
         if (inventory == null) inventory = GetComponentInParent<PlayerInventory>();
         Item held = inventory != null && hand != null ? inventory.ItemIn(hand) : null;
 
