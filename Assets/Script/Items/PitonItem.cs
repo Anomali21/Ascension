@@ -69,7 +69,7 @@ public class PitonItem : Item
             grab.center = m.transform.localPosition + b.center * scale;
             grab.radius = Mathf.Max(0.08f, 0.5f * Mathf.Max(b.size.x, b.size.y, b.size.z) * scale);
 
-            root.AddComponent<ClimbHold>();
+            ClimbHold.AddFixed(root); // keeps its orientation (a random-look hold would re-orient itself)
             return root;
         }
 
@@ -82,7 +82,7 @@ public class PitonItem : Item
         trigger.center = new Vector3(0f, 0.12f, 0f);
         trigger.radius = 0.08f;
 
-        root.AddComponent<ClimbHold>();
+        ClimbHold.AddFixed(root); // keeps its orientation (a random-look hold would re-orient itself)
         return root;
     }
 

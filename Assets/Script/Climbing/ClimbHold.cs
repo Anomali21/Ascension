@@ -73,6 +73,23 @@ public class ClimbHold : MonoBehaviour
     /// <summary>True if at least one hand is holding this hold.</summary>
     public bool IsGrabbed => grabCount > 0;
 
+    /// <summary>
+    /// Adds a hold that keeps its own look and orientation (no random shape / color, no snapping against the wall).
+    /// Use it for runtime objects that are already placed correctly, e.g. a planted piton or the thrown bar.
+    /// </summary>
+    /// <param name="go">Object to make grabbable (needs a trigger collider).</param>
+    /// <returns>The added hold.</returns>
+    public static ClimbHold AddFixed(GameObject go)
+    {
+        // Awake runs inside AddComponent on an active object: deactivate first so the flag is set before Awake.
+        bool wasActive = go.activeSelf;
+        go.SetActive(false);
+        var hold = go.AddComponent<ClimbHold>();
+        hold.randomLook = false;
+        go.SetActive(wasActive);
+        return hold;
+    }
+
     private void Awake()
     {
         rend = GetComponentInChildren<Renderer>();

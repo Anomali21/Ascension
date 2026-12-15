@@ -183,6 +183,10 @@ public class ThrownBar : MonoBehaviour
         transform.rotation = Quaternion.LookRotation(direction);
         // The pivot is at the middle of the bar: back off by half a length, minus the embedded part.
         transform.position = point - direction * (halfLength - embedDepth);
+        // Sync the (interpolated) Rigidbody too: when the bar is stuck at point-blank range right after Launch, the body
+        // still sits where the bar was spawned and interpolation would drag the visual back there (the bar "vanished").
+        rb.position = transform.position;
+        rb.rotation = transform.rotation;
         if (hold != null) hold.enabled = true;
     }
 

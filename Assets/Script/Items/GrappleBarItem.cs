@@ -87,6 +87,7 @@ public class GrappleBarItem : Item
         // From slightly behind the hand, so a hand already pushed into the wall still finds the wall's surface.
         if (RaycastFromHand(ctx, ctx.Origin, ctx.Direction, spawnDistance + barLength, out RaycastHit hit))
         {
+            bar.transform.position = hit.point - ctx.Direction * (barLength / 2f); // never left at the world origin
             bar.Launch(this, ctx.Direction * throwSpeed, barLength / 2f, body);
             bar.StickAt(hit.point, ctx.Direction);
             return;
@@ -217,7 +218,7 @@ public class GrappleBarItem : Item
         rb.mass = 2f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
 
-        root.AddComponent<ClimbHold>();
+        ClimbHold.AddFixed(root); // no random look: it must stay aligned with its flight
         return root.AddComponent<ThrownBar>();
     }
 
