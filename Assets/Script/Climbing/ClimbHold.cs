@@ -50,15 +50,12 @@ public class ClimbHold : MonoBehaviour
     [Tooltip("Possible colors (avoid yellow and green: they are the hover / grabbed colors).")]
     [SerializeField] private Color[] colors =
     {
-        new Color(1f, 0.42f, 0.1f),   // orange
-        new Color(0.15f, 0.55f, 1f),  // blue
-        new Color(1f, 0.2f, 0.6f),    // pink
-        new Color(0.6f, 0.3f, 1f),    // purple
-        new Color(0.95f, 0.15f, 0.15f), // red
-        new Color(0.1f, 0.85f, 0.9f), // cyan
+        new Color(1f, 0.45f, 0.42f),   // light red
+        new Color(0.95f, 0.36f, 0.34f), // soft red
+        new Color(1f, 0.55f, 0.5f),    // pale coral red
     };
     [Tooltip("Glow intensity (emission). 0 = no glow.")]
-    [SerializeField, Range(0f, 2f)] private float glow = 0.35f;
+    [SerializeField, Range(0f, 2f)] private float glow = 0.06f; // faint: holds mostly pop out when the head lamp lights them (glossy material)
     [Tooltip("Maximum random rotation around the wall normal (degrees).")]
     [SerializeField] private float maxRoll = 35f;
 
@@ -170,6 +167,6 @@ public class ClimbHold : MonoBehaviour
         Material m = rend.material;
         m.color = c;
         if (m.HasProperty(EmissionId))
-            m.SetColor(EmissionId, c * (grabCount + hoverCount > 0 ? glow * 2.5f : glow)); // brighter when hovered / held
+            m.SetColor(EmissionId, c * (grabCount + hoverCount > 0 ? Mathf.Max(glow * 2.5f, 0.5f) : glow)); // brighter when hovered / held
     }
 }

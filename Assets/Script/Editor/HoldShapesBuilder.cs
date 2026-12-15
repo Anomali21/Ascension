@@ -64,10 +64,11 @@ public static class HoldShapesBuilder
             mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             AssetDatabase.CreateAsset(mat, matPath);
         }
-        mat.SetColor("_BaseColor", new Color(1f, 0.42f, 0.1f));
-        mat.SetFloat("_Smoothness", 0.72f);
+        mat.SetColor("_BaseColor", new Color(1f, 0.45f, 0.42f)); // light red
+        mat.SetFloat("_Smoothness", 0.88f); // glossy: strong specular highlight when lit
+        mat.SetFloat("_SpecularHighlights", 1f);
         mat.EnableKeyword("_EMISSION");
-        mat.SetColor("_EmissionColor", new Color(1f, 0.42f, 0.1f) * 0.35f);
+        mat.SetColor("_EmissionColor", new Color(1f, 0.45f, 0.42f) * 0.06f);
         mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         EditorUtility.SetDirty(mat);
 
