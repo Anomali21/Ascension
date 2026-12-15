@@ -141,6 +141,7 @@ Each hand holds **one item or nothing**.
 | Escalade > Construire l'aire d'essais | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
 | Campagne > Nouveau bout de map (modèle) | `CampaignEditorTools.NewChunk` | Template chunk opened in prefab mode; the Scene view is focused and framed on it (prefab mode is never drawn in the Game view) |
 | Campagne > Reconstruire tous les bouts de map | `InteriorChunksBuilder` | Rebuilds every provided chunk (confirmation dialog; user chunks untouched) + library refresh. `CampaignEditorTools.CreateExampleChunks` delegates to it |
+| Campagne > Fermer les anciens bouts sélectionnés | `InteriorChunksBuilder.EncloseLegacyChunk` | Converts old OPEN chunks (wall right at the Entree): content pushed 3 m forward, floor + door wall + side walls + ceiling (exit height + 4 m) added, Sortie moved to the far end with the standard end wall + tunnel. Skips chunks that already have a `Sortie_Tunnel` |
 | Campagne > Ranger… / Créer la scène Campagne | `CampaignEditorTools` | Library refresh, Campaign scene; custom `MapChunk` inspector with validation |
 | Jeu > … | `GameScenesBuilder` | MainMenu scene and Build Settings order |
 

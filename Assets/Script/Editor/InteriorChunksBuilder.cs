@@ -95,6 +95,94 @@ public static class InteriorChunksBuilder
         return c.Save(path);
     }
 
+    // ------------------------------------------------------------------
+    //  Converting old open chunks
+    // ------------------------------------------------------------------
+
+    private const float LegacyShift = 3f;    // how far the old content is pushed back from the Entree (m)
+    private const float LegacyMinHalfWidth = 3f;
+
+    [MenuItem("Campagne/Fermer les anciens bouts sélectionnés (salle + tunnel)", priority = 3)]
+    private static void EncloseSelectedMenu()
+    {
+        int done = 0;
+        foreach (Object o in Selection.objects)
+        {
+            string path = AssetDatabase.GetAssetPath(o);
+            if (path.EndsWith(".prefab") && EncloseLegacyChunk(path)) done++;
+        }
+        EditorUtility.DisplayDialog("Fermer les anciens bouts",
+            done > 0 ? done + " bout(s) transformé(s) en salle fermée." : "Sélectionne un ou plusieurs prefabs de bouts ouverts (ancien modèle) dans le dossier Project.", "OK");
+    }
+
+    /// <summary>
+    /// Turns an old OPEN chunk (climbing wall right in front of the Entree, no floor / walls / exit) into a closed room
+    /// that follows the current conventions:
+    /// <list type="number">
+    /// <item>everything except the Entree is pushed <see cref="LegacyShift"/> m forward, so the previous chunk's tunnel
+    ///   opens onto a floor instead of a wall;</item>
+    /// <item>a floor, a door wall at z = 1.5, side walls and a ceiling (about 4 m above the exit) are added around
+    ///   the content, wide enough for its solid parts;</item>
+    /// <item>the Sortie moves to the far end of the content, at its height, where an end wall + standard exit tunnel is built.</item>
+    /// </list>
+    /// Chunks that already have an exit tunnel are left untouched.
+    /// </summary>
+    /// <param name="path">Prefab asset path.</param>
+    /// <returns>True if the chunk was converted.</returns>
+    public static bool EncloseLegacyChunk(string path)
+    {
+        LoadMaterials();
+        GameObject contents = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var mc = contents.GetComponent<MapChunk>();
+            if (mc == null || mc.Entree == null || mc.Sortie == null || contents.transform.Find("Sortie_Tunnel") != null)
+            {
+                Debug.LogWarning("[Campagne] " + path + " : pas un ancien bout ouvert (ou déjà fermé), ignoré.");
+                return false;
+            }
+
+            // 1. Push the content back (the Entree stays at the origin).
+            foreach (Transform child in contents.transform)
+                if (child != mc.Entree) child.localPosition += Vector3.forward * LegacyShift;
+
+            // 2. Room size from the solid colliders of the content (chunk-local space).
+            Bounds b = new Bounds(Vector3.forward * (DoorZ + 1f), Vector3.zero);
+            foreach (Collider col in contents.GetComponentsInChildren<Collider>())
+            {
+                if (col.isTrigger) continue;
+                Bounds wb = col.bounds;
+                for (int i = 0; i < 8; i++)
+                    b.Encapsulate(contents.transform.InverseTransformPoint(wb.center + Vector3.Scale(wb.extents,
+                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))));
+            }
+            float hw = Mathf.Max(LegacyMinHalfWidth, Mathf.Ceil(Mathf.Max(-b.min.x, b.max.x) * 2f) / 2f);
+            Vector3 sortie = mc.Sortie.localPosition;
+            float top = sortie.y;
+            float exitZ = Mathf.Max(b.max.z, sortie.z);
+            float ceil = Mathf.Max(top + 4f, b.max.y + 2f);
+
+            // 3. Shell: floor, door, side walls, ceiling, end wall + exit tunnel, one lamp.
+            var c = new Chunk(contents);
+            c.Floor(-hw, hw, DoorZ, exitZ, 0f);
+            c.DoorWall(hw, ceil, 3f, 3f);
+            c.SideWalls(hw, DoorZ, exitZ, 0f, ceil);
+            c.Ceiling(-hw - T, hw + T, DoorZ, exitZ + T, ceil);
+            c.ExitTunnel(new Vector3(sortie.x, top, exitZ), 0f, -hw - T - sortie.x, hw + T - sortie.x, -top, ceil - top + T);
+            c.CeilingLamp(new Vector3(0f, ceil, (DoorZ + exitZ) / 2f));
+            mc.Sortie.localPosition = new Vector3(sortie.x, top, exitZ);
+            mc.Sortie.localRotation = Quaternion.identity;
+
+            PrefabUtility.SaveAsPrefabAsset(contents, path);
+            Debug.Log($"[Campagne] {path} fermé : salle {2f * hw:0.#} m de large, sortie à {top:0.#} m, plafond {ceil:0.#} m.");
+            return true;
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
     private static void LoadMaterials()
     {
         shellMat = AssetDatabase.LoadAssetAtPath<Material>(MatFolder + "M_Map_Tunnel.mat");
@@ -470,6 +558,15 @@ public static class InteriorChunksBuilder
             so.FindProperty("difficultyMax").intValue = dMax;
             so.FindProperty("weight").floatValue = weight;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Wraps an EXISTING chunk root (e.g. opened with <c>PrefabUtility.LoadPrefabContents</c>) to add parts to it.</summary>
+        public Chunk(GameObject existingRoot)
+        {
+            root = existingRoot;
+            chunk = existingRoot.GetComponent<MapChunk>();
+            name = existingRoot.name;
+            rng = new System.Random(name.GetHashCode());
         }
 
         /// <summary>Cube primitive with the given local centre, size and material (parented to the chunk root by default).</summary>
