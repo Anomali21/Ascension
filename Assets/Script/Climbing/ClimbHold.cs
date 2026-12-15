@@ -23,6 +23,11 @@ public class ClimbHold : MonoBehaviour
     [Tooltip("Couleur affichée quand une main tient la prise.")]
     [SerializeField] private Color grabbedColor = new Color(0.4f, 1f, 0.4f);
 
+    [Header("Endurance")]
+    [Tooltip("Multiplie la fatigue des mains sur cette prise. 1 = normal, 0.3 = prise reposante, 2 = prise difficile.")]
+    [SerializeField] private float staminaDrainMultiplier = 1f;
+    public float StaminaDrainMultiplier => staminaDrainMultiplier;
+
     // Le Renderer (l'objet visible) dont on change la couleur. Peut être sur un enfant.
     private Renderer rend;
     private Color baseColor;

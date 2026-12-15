@@ -55,6 +55,14 @@ public class ClimbingLocomotion : MonoBehaviour
     [Tooltip("Frottement général : plus grand = le balancement s'arrête plus vite.")]
     [SerializeField] private float swingDamping = 1.5f;
 
+    [Header("Se hisser sur un rebord")]
+    [Tooltip("Lâcher le dessus d'une surface plate avec la tête au-dessus = monter dessus.")]
+    [SerializeField] private bool enableMantle = true;
+    [Tooltip("De combien la tête doit dépasser la main (m) pour pouvoir se hisser.")]
+    [SerializeField] private float mantleHeadClearance = 0.25f;
+    [Tooltip("Distance (m) à laquelle on est posé sur la surface, après le point où était la main.")]
+    [SerializeField] private float mantleForward = 0.4f;
+
     [Header("Marche au sol (stick gauche)")]
     [SerializeField] private bool enableStickWalk = true;
     [SerializeField] private float walkSpeed = 2f;
@@ -63,8 +71,13 @@ public class ClimbingLocomotion : MonoBehaviour
     [Tooltip("Si le joueur tombe sous cette hauteur, il est replacé à sa position de départ.")]
     [SerializeField] private float respawnBelowY = -20f;
 
+    [Tooltip("Checkpoints : si le joueur RETOMBE AU SOL plus de X mètres sous son dernier checkpoint,\n" +
+             "il y est replacé (évite de tout regrimper après une grosse chute).")]
+    [SerializeField] private float respawnFallDistance = 8f;
+
     // ---- État ----
     private CharacterController controller;
+    private PlayerHealth health;
     private ClimbHand[] hands;          // les 2 mains (trouvées automatiquement dans les enfants)
     private ClimbHand activeHand;       // la main qui "porte" le joueur (la dernière qui a attrapé)
     private Vector3 velocity;           // vitesse actuelle quand on est libre
@@ -79,21 +92,77 @@ public class ClimbingLocomotion : MonoBehaviour
     private Vector3[] samples;
     private int sampleIndex, sampleCount;
 
+    // Sol : dernier moment où on a touché le sol, et tolérance (secondes).
+    private float lastGroundedTime = float.NegativeInfinity;
+    private const float groundedGraceTime = 0.12f;
+
+    // Chute ralentie (jet).
+    private float slowFallTimer, slowFallSpeed, slowFallBrake;
+
     /// <summary>Vrai si le joueur est accroché à une prise.</summary>
     public bool IsClimbing => activeHand != null;
 
     /// <summary>Vitesse actuelle (pratique pour du debug / de l'UI).</summary>
     public Vector3 Velocity => velocity;
 
+    /// <summary>
+    /// Vrai si le joueur est debout sur le sol (et pas accroché).
+    /// controller.isGrounded "clignote" d'une frame à l'autre quand on est debout : on garde donc
+    /// une petite tolérance (groundedGraceTime) après le dernier contact avec le sol.
+    /// </summary>
+    public bool IsGrounded => !IsClimbing && Time.time - lastGroundedTime <= groundedGraceTime;
+
+    /// <summary>
+    /// Remplace la vitesse du joueur (ex : saut). Ne fait rien s'il est accroché :
+    /// dans ce cas ce sont les mains qui le tiennent.
+    /// </summary>
+    public void SetVelocity(Vector3 newVelocity)
+    {
+        if (IsClimbing) return;
+        velocity = newVelocity;
+        // On décolle : on n'est plus "au sol", même pendant la petite tolérance.
+        if (newVelocity.y > 0f) lastGroundedTime = float.NegativeInfinity;
+    }
+
+    /// <summary>Ajoute une poussée à la vitesse (ex : coup de monstre). Ignoré si le joueur est accroché.</summary>
+    public void AddImpulse(Vector3 impulse)
+    {
+        if (!IsClimbing) velocity += impulse;
+    }
+
+    /// <summary>
+    /// Chute ralentie pendant "duration" secondes (ex : le jet) : la vitesse de chute est freinée
+    /// (de "brake" m/s par seconde) jusqu'à ne plus dépasser "maxFallSpeed".
+    /// </summary>
+    public void StartSlowFall(float duration, float maxFallSpeed, float brake)
+    {
+        slowFallTimer = duration;
+        slowFallSpeed = Mathf.Abs(maxFallSpeed);
+        slowFallBrake = brake;
+    }
+
+    /// <summary>Vrai pendant une chute ralentie.</summary>
+    public bool IsSlowFalling => slowFallTimer > 0f;
+
     /// <summary>La main qui porte le joueur (null si personne n'est accroché).</summary>
     public ClimbHand ActiveHand => activeHand;
+
+    /// <summary>Nombre de mains accrochées en ce moment (0, 1 ou 2).</summary>
+    public int GrabbingHandCount
+    {
+        get { int n = 0; foreach (ClimbHand h in hands) if (h.IsGrabbing) n++; return n; }
+    }
 
     /// <summary>Déplacement clavier (ZQSD) envoyé par DesktopClimbSimulator en mode PC.</summary>
     public Vector2 DesktopMoveInput { get; set; }
 
+    private PlayerInventory inventory; // son menu de main gauche utilise le stick gauche
+
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        health = GetComponent<PlayerHealth>();
+        inventory = GetComponent<PlayerInventory>();
         hands = GetComponentsInChildren<ClimbHand>(true);
         samples = new Vector3[velocitySamples];
         startPosition = transform.position;
@@ -107,12 +176,23 @@ public class ClimbingLocomotion : MonoBehaviour
         if (dt <= 0f) return; // jeu en pause
 
         FollowHead();
+        if (slowFallTimer > 0f) slowFallTimer -= dt; // le jet s'use même si on s'accroche entre-temps
+
+        // La prise tenue a disparu entre-temps (barre rappelée, objet détruit...) : on la lâche.
+        if (IsClimbing && !activeHand.GrabTargetValid) activeHand.Release();
 
         if (IsClimbing) ClimbingMovement(dt);
         else FreeMovement(dt);
 
         if (transform.position.y < respawnBelowY) Respawn();
+        else if (IsGrounded && transform.position.y < startPosition.y - respawnFallDistance) Respawn();
     }
+
+    /// <summary>Nouveau point de réapparition (appelé par un Checkpoint).</summary>
+    public void SetRespawnPoint(Vector3 position) => startPosition = position;
+
+    /// <summary>Point de réapparition actuel.</summary>
+    public Vector3 RespawnPoint => startPosition;
 
     // ------------------------------------------------------------------
     //  État 1 : accroché
@@ -157,13 +237,19 @@ public class ClimbingLocomotion : MonoBehaviour
         // Gravité (avec une limite de vitesse de chute).
         velocity.y = Mathf.Max(velocity.y + gravity * dt, -maxFallSpeed);
 
-        Vector3 walk = enableStickWalk && controller.isGrounded ? StickWalkVelocity() : Vector3.zero;
+        // Chute ralentie (jet) : on freine progressivement jusqu'à la vitesse de chute permise.
+        if (slowFallTimer > 0f && velocity.y < -slowFallSpeed)
+            velocity.y = Mathf.MoveTowards(velocity.y, -slowFallSpeed, slowFallBrake * dt);
+
+        bool dead = health != null && health.IsDead; // mort : on ne marche pas (Z/S servent au menu)
+        Vector3 walk = enableStickWalk && IsGrounded && !dead ? StickWalkVelocity() : Vector3.zero;
 
         CollisionFlags hit = controller.Move((velocity + walk) * dt);
 
         // Touché le sol : on arrête la chute et on freine le glissement horizontal.
         if ((hit & CollisionFlags.Below) != 0)
         {
+            lastGroundedTime = Time.time;
             velocity.y = -1f; // petite valeur négative pour rester "collé" au sol
             float keep = Mathf.Exp(-groundFriction * dt); // freinage indépendant du framerate
             velocity.x *= keep;
@@ -177,6 +263,7 @@ public class ClimbingLocomotion : MonoBehaviour
     {
         // Stick gauche de la manette (Touch / Touch Pro). Vaut (0,0) si on joue avec les mains.
         Vector2 stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, OVRInput.Controller.LTouch);
+        if (inventory != null && inventory.BlocksLeftStick) stick = Vector2.zero; // on choisit un objet
         // Mode PC : le clavier remplace le stick s'il est plus "poussé".
         if (DesktopMoveInput.sqrMagnitude > stick.sqrMagnitude) stick = Vector2.ClampMagnitude(DesktopMoveInput, 1f);
         if (stick == Vector2.zero) return Vector3.zero;
@@ -270,9 +357,50 @@ public class ClimbingLocomotion : MonoBehaviour
             }
         }
 
-        // Plus aucune main : LANCER ! On garde la vitesse moyenne, amplifiée et limitée.
         activeHand = null;
+
+        // Lâché le dessus d'un rebord avec la tête au-dessus : on monte dessus.
+        if (TryMantle(hand)) return;
+
+        // Plus aucune main : LANCER ! On garde la vitesse moyenne, amplifiée et limitée.
         velocity = Vector3.ClampMagnitude(AverageVelocity() * launchMultiplier, maxLaunchSpeed);
+    }
+
+    /// <summary>
+    /// SE HISSER SUR UN REBORD : la capsule du corps reste toujours sous la main, donc sans aide on ne
+    /// passerait jamais par-dessus une arête. Si on lâche le dessus d'une surface plate alors que la tête
+    /// est plus haute que la main, on pose le joueur DEBOUT sur la surface (s'il y a la place).
+    /// </summary>
+    private bool TryMantle(ClimbHand hand)
+    {
+        if (!enableMantle || !hand.LastReleaseWasFlatSurface || head == null) return false;
+
+        Vector3 anchor = hand.LastAnchorWorldPosition;
+        if (head.position.y < anchor.y + mantleHeadClearance) return false; // pas assez hissé
+        if (anchor.y < transform.position.y + controller.stepOffset) return false; // c'est le sol sous nos pieds
+
+        // On avance un peu sur la surface, dans la direction "corps -> main".
+        Vector3 inward = anchor - head.position;
+        inward.y = 0f;
+        if (inward.sqrMagnitude < 0.0001f) inward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+        Vector3 feet = anchor + inward.normalized * mantleForward + Vector3.up * 0.02f;
+
+        // Y a-t-il la place pour le corps à cet endroit ? (on coupe notre capsule le temps du test)
+        float radius = controller.radius;
+        float height = Mathf.Max(controller.height, radius * 2f);
+        controller.enabled = false;
+        bool blocked = Physics.CheckCapsule(feet + Vector3.up * (radius + 0.05f), feet + Vector3.up * (height - radius),
+                                            radius, ~0, QueryTriggerInteraction.Ignore);
+        if (!blocked)
+        {
+            // Le bas de la capsule est décalé du pivot du rig (en VR, le joueur bouge dans sa pièce).
+            Vector3 capsuleOffset = transform.TransformVector(new Vector3(controller.center.x, 0f, controller.center.z));
+            transform.position = feet - capsuleOffset;
+            velocity = Vector3.zero;
+            lastGroundedTime = Time.time;
+        }
+        controller.enabled = true;
+        return !blocked;
     }
 
     // ------------------------------------------------------------------
@@ -294,12 +422,13 @@ public class ClimbingLocomotion : MonoBehaviour
     /// <summary>Replace le joueur au point de départ (après une chute dans le vide).</summary>
     public void Respawn()
     {
-        foreach (ClimbHand h in hands) h.Release();
+        foreach (ClimbHand h in hands) { h.Release(); h.Stamina?.Refill(); }
         activeHand = null;
         velocity = Vector3.zero;
         // On ne peut pas "téléporter" un CharacterController actif : on le coupe le temps du déplacement.
         controller.enabled = false;
         transform.position = startPosition;
         controller.enabled = true;
+        lastGroundedTime = float.NegativeInfinity;
     }
 }

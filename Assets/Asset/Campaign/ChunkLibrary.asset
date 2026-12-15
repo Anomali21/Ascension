@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e889752eecf0c24f97ac1058c201441, type: 3}
+  m_Name: ChunkLibrary
+  m_EditorClassIdentifier: 
+  chunks:
+  - {fileID: 8487445947132785275, guid: f51620f504ff88d4d8613e094ac311c2, type: 3}
+  - {fileID: 4085542320769202365, guid: aa416cb579a191f4aa9a7b585ffc5b7d, type: 3}
+  - {fileID: 414265567599852357, guid: 727e088f6a09f6e44927435c836069f7, type: 3}
+  - {fileID: 4633349741703794235, guid: e04c87685ce3ee145886fecf2dc09694, type: 3}
+  - {fileID: 1167389437955901832, guid: 35460b8025efa9548b16e791d3619682, type: 3}
+  - {fileID: 458734904168745138, guid: 91d8df4718b4e4e40a5cb61865ffe03c, type: 3}
+  - {fileID: 687390829871807422, guid: 4964306d6a26c1f42b29416f9662cfeb, type: 3}
+  - {fileID: 4607249710629145948, guid: abd1b50b2390e91418212dcef5b8963e, type: 3}

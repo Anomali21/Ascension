@@ -12,7 +12,9 @@ using UnityEngine.XR;
 ///   Clic gauche maintenu : main GAUCHE serre (attrape la prise visée par le viseur)
 ///   Clic droit maintenu  : main DROITE serre
 ///   Souris en tenant     : tire la main -> descendre la souris = le corps monte
-///   ZQSD (ou WASD)       : marcher au sol
+///   ZQSD (ou WASD)       : marcher au sol ; accroché : Z/S avance/recule le corps
+///   Haut d'un rebord     : se hisser (tête au-dessus de la main) puis lâcher = monter dessus
+///   E / molette / 1-9    : objets (voir PlayerInventory)
 ///
 /// Comment ça marche ?
 ///   Ce script joue le rôle des manettes VR : à chaque frame, il PLACE les mains (LeftHandAnchor,
@@ -62,16 +64,26 @@ public class DesktopClimbSimulator : MonoBehaviour
     [Tooltip("Longueur du bras : distance max entre la tête et la main (mètres).")]
     [SerializeField] private float armReach = 1.2f;
 
+    [Tooltip("Accroché : vitesse (m/s) à laquelle Z/S avance/recule le corps par rapport à la main.\n" +
+             "Sert à passer PAR-DESSUS un rebord (la souris ne fait que monter/descendre).")]
+    [SerializeField] private float mantleSpeed = 1f;
+
     // ---- État ----
     private bool desktopActive;            // vrai une fois le mode PC activé
     private float yaw, pitch;              // orientation de la caméra
     private ClimbingLocomotion locomotion;
+    private PlayerHealth health;
     private ClimbHand pulledHand;          // la main que la souris tire en ce moment
     private Vector3 pulledHandOffset;      // sa position par rapport à la tête (main - tête)
+    private readonly RaycastHit[] aimHits = new RaycastHit[16];
+
+    /// <summary>Vrai si on joue en mode PC (clavier + souris) plutôt qu'en VR.</summary>
+    public bool IsDesktopActive => desktopActive;
 
     private void Awake()
     {
         locomotion = GetComponent<ClimbingLocomotion>();
+        health = GetComponent<PlayerHealth>();
 
         // ZQSD/WASD : un "composite" combine 4 touches en un seul Vector2. Il ne peut pas être
         // créé dans la déclaration du champ, donc on l'ajoute ici s'il n'existe pas encore.
@@ -88,9 +100,7 @@ public class DesktopClimbSimulator : MonoBehaviour
     // Start peut être une "coroutine" (IEnumerator) : elle peut attendre des frames.
     private IEnumerator Start()
     {
-        // Petites boules pour voir ses mains (utile en PC ET en VR, tant qu'on n'a pas de vrais modèles de mains).
-        CreateHandVisual(leftHand, new Color(0.3f, 0.6f, 1f));
-        CreateHandVisual(rightHand, new Color(1f, 0.4f, 0.3f));
+        // (Les petites boules des mains sont créées par HandStamina, qui les colore selon l'endurance.)
 
         yield return null; // on laisse 1 frame au système XR pour détecter un éventuel casque
 
@@ -170,6 +180,12 @@ public class DesktopClimbSimulator : MonoBehaviour
             }
             Vector3 sideways = Vector3.ProjectOnPlane(head.right, Vector3.up).normalized;
             pulledHandOffset += (sideways * mouse.x + Vector3.up * mouse.y) * pullSensitivity;
+
+            // Z/S : la main recule/avance par rapport à la tête = le corps avance/recule.
+            // (Ex : arrivé en haut d'un mur, monter la souris puis Z pour passer par-dessus le rebord.)
+            Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
+            pulledHandOffset -= forward * (moveAction.ReadValue<Vector2>().y * mantleSpeed * Time.deltaTime);
+
             pulledHandOffset = Vector3.ClampMagnitude(pulledHandOffset, armReach); // le bras a une longueur max
             hand.transform.position = head.position + pulledHandOffset;
         }
@@ -191,32 +207,35 @@ public class DesktopClimbSimulator : MonoBehaviour
     private Vector3 AimPoint()
     {
         // Raycast = on lance un rayon invisible depuis les yeux, droit devant.
-        // QueryTriggerInteraction.Collide : on touche aussi les prises (qui sont des triggers).
-        if (Physics.Raycast(head.position, head.forward, out RaycastHit hit, armReach, ~0, QueryTriggerInteraction.Collide))
-            return hit.point;
-        return head.position + head.forward * armReach;
+        // QueryTriggerInteraction.Collide : on touche aussi les prises (qui sont des triggers)...
+        int count = Physics.RaycastNonAlloc(head.position, head.forward, aimHits, armReach, ~0, QueryTriggerInteraction.Collide);
+        float best = float.MaxValue;
+        Vector3 point = head.position + head.forward * armReach;
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = aimHits[i].collider;
+            // ... mais on ignore les autres triggers (zones de checkpoint, monstres...) et notre propre corps.
+            if (c.isTrigger && c.GetComponentInParent<ClimbHold>() == null) continue;
+            if (c.transform.IsChildOf(transform)) continue;
+            if (aimHits[i].distance < best) { best = aimHits[i].distance; point = aimHits[i].point; }
+        }
+        return point;
     }
 
-    /// <summary>Crée une petite sphère colorée pour voir la main à l'écran.</summary>
-    private static void CreateHandVisual(ClimbHand hand, Color color)
-    {
-        GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        sphere.name = "DesktopHandVisual";
-        Destroy(sphere.GetComponent<Collider>()); // juste visuel : pas de collision
-        sphere.transform.SetParent(hand.transform, false);
-        sphere.transform.localScale = Vector3.one * 0.06f;
-        sphere.GetComponent<Renderer>().material.color = color;
-    }
+
+    /// <summary>Affiche le viseur et le texte d'aide (coupé par le menu principal).</summary>
+    public bool ShowHelp { get; set; } = true;
 
     // OnGUI : dessine une interface très simple (viseur + aide), pratique pour du debug.
     private void OnGUI()
     {
-        if (!desktopActive) return;
+        if (!desktopActive || !ShowHelp) return;
+        if (health != null && health.IsDead) return; // menu de réapparition à l'écran
         var center = new Rect(Screen.width / 2f - 10f, Screen.height / 2f - 12f, 20f, 24f);
         GUI.Label(center, "+");
-        GUI.Label(new Rect(10, 10, 600, 60),
+        GUI.Label(new Rect(10, 10, 800, 60),
             "Clic gauche/droit maintenu : attraper (main gauche/droite)\n" +
-            "Souris en tenant : tirer (vers le bas = monter), puis lâcher pour se projeter\n" +
-            "ZQSD : marcher  |  Échap : quitter");
+            "Souris en tenant : tirer (vers le bas = monter), Z/S = avancer/reculer, puis lâcher pour se projeter\n" +
+            "Haut d'un rebord : se hisser (souris vers le bas) puis lâcher = monter dessus  |  ZQSD : marcher  |  Échap : quitter");
     }
 }

@@ -6,6 +6,18 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 10fd58eff6cc0e24588da374f4980c8f
+  - enabled: 1
+    path: Assets/Scenes/Campaign.unity
+    guid: 2ca48a0f4852ac246af244d8199e2bed
+  - enabled: 1
+    path: Assets/Scenes/ClimbingTower.unity
+    guid: 679d20a12217a9e489e12a0ff5d1342a
+  - enabled: 1
+    path: Assets/Scenes/TestArena.unity
+    guid: 6056d5e3cef7f38409c7d84bf23a464a
+  - enabled: 1
     path: Assets/Scenes/ClimbingTest.unity
     guid: 92490799c13e8aa4881ecd0a37c68a83
   - enabled: 1
