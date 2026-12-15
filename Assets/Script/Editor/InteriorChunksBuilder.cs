@@ -68,17 +68,12 @@ public static class InteriorChunksBuilder
         BuildRestRoom();
 
         BuildEasyWall();
-        BuildZigzagWall();
-        BuildGapWall();
         BuildTurn(1);
-        BuildTurn(-1);
         BuildHighHall();
         BuildCorridorShaft();
         BuildAtrium();
-        BuildBarTube();
 
         BuildLongChimney();
-        BuildWideShaft();
         BuildGreatWall();
         BuildLongBarTube();
         BuildPillarOverVoid();
@@ -111,15 +106,6 @@ public static class InteriorChunksBuilder
     {
         var c = new Chunk("Chunk_Cheminee_Longue", MapChunk.ChunkType.Normal, 4, 5, 1f, 601);
         LongShaft(c, half: 1.2f, top: 24f, step: 0.8f, rowsPerWall: 2, gapFrom: 12f, gapTo: 13.8f, ledges: new[] { 8f, 17.5f });
-        c.Save();
-    }
-
-    /// <summary>26 m wide shaft (4 x 4 m inside): spiral of holds 0.95 m apart, an insect inside.</summary>
-    private static void BuildWideShaft()
-    {
-        var c = new Chunk("Chunk_Puits_Large", MapChunk.ChunkType.Normal, 4, 5, 1f, 602);
-        LongShaft(c, half: 2f, top: 26f, step: 0.95f, rowsPerWall: 2, gapFrom: 14f, gapTo: 16f, ledges: new[] { 9f, 20f });
-        c.Monsters(new Vector3(-2f, 2f, 5.3f), new Vector3(2f, 26f, 9.3f), ("Insecte", new Vector3(0f, 14f, 7.3f), 1f));
         c.Save();
     }
 
@@ -473,44 +459,7 @@ public static class InteriorChunksBuilder
         c.Save();
     }
 
-    /// <summary>10 m wall with a wide, wandering path and two ledges.</summary>
-    private static void BuildZigzagWall()
-    {
-        var c = new Chunk("Chunk_Mur_Zigzag", MapChunk.ChunkType.Normal, 2, 4, 1f, 3);
-        const float hw = 4.5f, wallZ = 5f, top = 10f, exitZ = 8f, ceil = 14f;
-        ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
-        // Hold-free band above the first ledge: throw the bar (or use a piton) to get past it.
-        c.Holds(-3f, 3f, 0.9f, top - 0.3f, wallZ, 0.8f, 1.1f, 4.4f, 6.3f);
-        c.Pickup("DoubleSaut", new Vector3(2.2f, 4.1f, wallZ - 0.3f), 1);
-        c.Pickup("Piton", new Vector3(-3.5f, 0.6f, 2.8f), 2);
-        c.Ledge(new Vector3(2.2f, 3.5f, wallZ - 0.3f), 2f);
-        c.Ledge(new Vector3(-2.2f, 7f, wallZ - 0.3f), 2f);
-        c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, wallZ), ("Insecte", new Vector3(0f, 6f, 3f), 1f));
-        c.CeilingLamp(new Vector3(-2f, ceil, 3.5f));
-        c.WallLamp(new Vector3(-hw, 5f, 3.5f), -90f);
-        c.WallLamp(new Vector3(hw, top + 0.2f, 6.5f), 90f);
-        c.Sortie(new Vector3(0f, top, exitZ), 0f);
-        c.Save();
-    }
-
-    /// <summary>10 m wall with a hold-free band (3.8 to 6.6 m): cross it with a piton, the bar or a double jump.</summary>
-    private static void BuildGapWall()
-    {
-        var c = new Chunk("Chunk_Mur_Trou", MapChunk.ChunkType.Normal, 3, 5, 1f, 6);
-        const float hw = 4.5f, wallZ = 5f, top = 10f, exitZ = 8f, ceil = 14f;
-        ClimbRoom(c, hw, wallZ, top, exitZ, ceil);
-        c.Holds(-2.5f, 2.5f, 0.9f, top - 0.3f, wallZ, 0.85f, 0.8f, 3.8f, 6.6f);
-        c.Pickup("DoubleSaut", new Vector3(-3f, 0.6f, 3f), 1);
-        c.Ledge(new Vector3(0f, 3.4f, wallZ - 0.3f), 2f);
-        c.Pickup("Piton", new Vector3(2f, 0.6f, 3f), 3);
-        c.Monsters(new Vector3(-hw, 0f, DoorZ), new Vector3(hw, top + 1f, wallZ), ("Insecte", new Vector3(0f, 7f, 3f), 1f));
-        c.CeilingLamp(new Vector3(0f, ceil, 3.5f));
-        c.WallLamp(new Vector3(-hw, 6f, 4f), -90f);
-        c.Sortie(new Vector3(0f, top, exitZ), 0f);
-        c.Save();
-    }
-
-    /// <summary>6 m wall whose gallery turns: the exit tunnel leaves through the side wall (side = +1 right, -1 left).</summary>
+    /// <summary>6 m wall whose gallery turns: the exit tunnel leaves through the side wall (side = +1 right, -1 left; only the right turn is built now).</summary>
     private static void BuildTurn(int side)
     {
         string n = side > 0 ? "Chunk_Virage_Droite" : "Chunk_Virage_Gauche";
@@ -636,8 +585,6 @@ public static class InteriorChunksBuilder
     /// Vertical tube (5 m wide, octagonal) crossed by horizontal bars, side to side, spiralling upwards:
     /// the player climbs the bars to a landing at the top and leaves through the back wall.
     /// </summary>
-    private static void BuildBarTube() => BuildBarTube("Chunk_Tube_Barres", 2, 5, 505, 10f, 0.75f, -1f, -1f);
-
     /// <summary>
     /// Octagonal tube climbed on cross bars (a quarter turn per bar). <paramref name="top"/> = landing height,
     /// <paramref name="spacing"/> = vertical distance between bars; bars between <paramref name="gapFrom"/> and
