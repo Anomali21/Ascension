@@ -110,8 +110,8 @@ Each hand holds **one item or nothing**.
 - `MapChunk`: prefab root with type (Depart / Normal / Repos / Arrivee), `Entree`/`Sortie` anchors, difficulty range, weight.
 - `ChunkLibrary` (ScriptableObject) lists chunk prefabs.
 - `CampaignGenerator` (execution order −100): seeded chain Depart → Normal… (rest every N) → Arrivee, weighted draws, overlap rejection, then calls `WorldUV.Apply` on each spawned chunk.
-- Chunk frame convention: entry at (0,0,0), facing +Z, wall front at z = 1.5 m.
-- Interior chunks (`InteriorChunksBuilder`): `Chunk_Salle_Haute` (tall hall, 12 m ceiling), `Chunk_Couloir_Puits` (low 2.4 m corridor opening onto a wide shaft), `Chunk_Atrium` (16 m wide atrium, two tiers with a mezzanine), `Chunk_Salle_Repos_Interieure` (rest room with checkpoint and pickups). Mostly large volumes with a few narrow passages; all are in `ChunkLibrary` and used by the generator (60-seed check: no overlaps).
+- Chunk frame convention: entry at (0,0,0), facing +Z; door wall at z = 1.5 m with an opening of at most 3.5 x 3.5 m. Every chunk is an **enclosed room**; it exits through an end wall with a standard 3.5 x 3.5 m passage and a 1.5 m tunnel (`Sortie_Tunnel`), and the Sortie sits at the tunnel start, so the next chunk's door wall seals the junction (automated check: 1224 views in 6 generated campaigns, no view of the outside).
+- All provided chunks are built by `InteriorChunksBuilder` (start, finish, 2 rest rooms, easy/zigzag/gap walls, left/right turns, high hall, corridor + shaft, atrium, bar tube). Rooms are spacious and lit (about 4 m of headroom above walkable areas); `Chunk_Couloir_Puits` holds the only narrow passage. Hold paths: ONE hold per step (0.65 m easy to 0.95 m hard), alternating left/right. `Chunk_Tube_Barres`: 5 m octagonal tube with trigger-capsule bars (`ClimbHold`, random look off) every 0.75 m, rotating a quarter turn each step; the hand anchors wherever it grabs the bar. 60-seed generation check: no overlaps.
 
 ## 8. Rendering & ambience
 - **Head lamp** (`HeadLamp`): warm spot (ForcePixel, hard shadows) + short-range aura under `CenterEyeAnchor`, added to every scene with a player; an existing scene lamp is kept. URP additional-lights-per-object limit raised to 8.
@@ -134,8 +134,8 @@ Each hand holds **one item or nothing**.
 | Escalade > Construire la map de test (tour) | `ClimbingMapBuilder` | `ClimbingTower` map (sections A–F, seed 42) |
 | Escalade > Construire l'aire d'essais | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
 | Campagne > Nouveau bout de map (modèle) | `CampaignEditorTools.NewChunk` | Template chunk opened in prefab mode; the Scene view is focused and framed on it (prefab mode is never drawn in the Game view) |
-| Campagne > Créer les bouts intérieurs | `InteriorChunksBuilder` | 4 interior chunks in `Assets/Asset/Prefab/Chunks/` + library refresh |
-| Campagne > … | `CampaignEditorTools` | Chunk template, example chunks, library refresh, Campaign scene; custom `MapChunk` inspector with validation |
+| Campagne > Reconstruire tous les bouts de map | `InteriorChunksBuilder` | Rebuilds every provided chunk (confirmation dialog; user chunks untouched) + library refresh. `CampaignEditorTools.CreateExampleChunks` delegates to it |
+| Campagne > Ranger… / Créer la scène Campagne | `CampaignEditorTools` | Library refresh, Campaign scene; custom `MapChunk` inspector with validation |
 | Jeu > … | `GameScenesBuilder` | MainMenu scene and Build Settings order |
 
 All generators are re-runnable: they overwrite their own assets, and scene instances follow prefab updates.

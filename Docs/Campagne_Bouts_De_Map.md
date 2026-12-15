@@ -23,56 +23,67 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 ## Créer un bout de map pas à pas
 
 1. Menu **Campagne > Nouveau bout de map (modèle)**.
-   Un prefab `Chunk_Nouveau` est créé, ajouté à la bibliothèque et ouvert. Il contient déjà un mur, des prises, un plateau, une `Entree` et une `Sortie`.
+   Un prefab `Chunk_Nouveau` est créé, ajouté à la bibliothèque et ouvert **dans la vue Scene** (l'onglet Game reste vide en mode prefab, c'est normal).
+   C'est une **salle fermée** : porte d'entrée, sol, murs, plafond, un bloc d'escalade avec des prises, et le **tunnel de sortie** au-dessus du bloc.
 2. **Renomme-le** (ex : `Chunk_Cheminee`) dans le dossier `Chunks`.
 3. **Construis ton passage** : murs, prises (`ClimbHold_Rock`), rebords, objets, monstres... Tout doit être **enfant** de la racine du prefab.
-4. Place les deux repères (sélectionne la racine pour voir les flèches dans la Scene view) :
-   - **Entree** (sphère verte) : là où le joueur **arrive, au sol**.
-     ⚠️ Ne mets **pas de sol** sous l'Entree : c'est le bout précédent qui le fournit. La seule exception est le bout **Depart**.
-   - **Sortie** (sphère rouge) : là où le **bout suivant commence**, posée sur **ton** sol.
-     Ton sol doit continuer **au moins 1,5 m devant la Sortie** : le mur du bout suivant commence là. Le rectangle rouge montre cette zone.
-   - La **flèche** (axe Z bleu) indique le sens de la marche, face au mur.
-     Tourne la Sortie de **90° autour de Y** pour faire un **virage**. Ne la penche jamais (pas de rotation X ou Z).
-5. Sur le composant **MapChunk** (racine du prefab), règle :
+   - Les prefabs du **kit** (`Assets/Asset/Prefab/MapKit/`) aident : murs, sols, piliers, lampes, checkpoint, `Zone_Sombre`.
+   - **Déplace une prise et relâche** : elle se recolle toute seule au décor le plus proche (Alt+H pour recoller une sélection).
+4. **Garde la salle fermée** pour qu'on ne voie jamais le reste du niveau :
+   - La **porte d'entrée** est dans un mur à z = 1,5 ; son ouverture ne doit pas dépasser **3,5 m x 3,5 m**.
+   - Ne perce pas les murs ni le plafond (pas de fenêtre vers l'extérieur).
+   - La sortie passe par le **tunnel standard** (3,5 x 3,5 m, 1,5 m de long) : garde l'objet `Sortie_Tunnel` tel quel et déplace-le **avec** la `Sortie`.
+5. Les deux repères (sélectionne la racine pour voir les flèches dans la Scene view) :
+   - **Entree** (sphère verte) : là où le joueur **arrive, au sol**, en (0, 0, 0). Le sol sous l'Entree vient du tunnel du bout précédent (sauf pour le **Depart**).
+   - **Sortie** (sphère rouge) : au **début du tunnel de sortie**, posée sur **ton** sol. Le tunnel fournit le sol 1,5 m devant elle ; la porte du bout suivant commence au bout du tunnel.
+   - La **flèche** (axe Z bleu) indique le sens de la marche.
+     Tourne la Sortie (et son tunnel) de **90° autour de Y** pour faire un **virage**. Ne la penche jamais (pas de rotation X ou Z).
+6. Sur le composant **MapChunk** (racine du prefab), règle :
    - **Type** : `Depart` / `Normal` / `Repos` / `Arrivee`
    - **Difficulty Min / Max** : de 1 (facile) à 5 (très dur), le bout ne sort que dans cette plage
    - **Weight** : fréquence (2 = sort deux fois plus souvent)
-6. Clique **Vérifier ce bout** dans l'Inspector : il signale une Entree ou une Sortie manquante, l'absence de sol sous la Sortie, etc.
-7. Ouvre `Campaign.unity` puis fais **clic droit sur le composant CampaignGenerator > Aperçu (nouvelle graine)**.
+7. Clique **Vérifier ce bout** dans l'Inspector : il signale une Entree ou une Sortie manquante, l'absence de sol sous la Sortie, etc.
+8. Ouvre `Campaign.unity` puis fais **clic droit sur le composant CampaignGenerator > Aperçu (nouvelle graine)**.
    Tu vois une campagne générée **sans lancer le jeu**. Recommence pour d'autres graines, puis **Effacer l'aperçu**.
 
 > Tu as fait un bout par copier-coller (Ctrl+D) ou à la main ? Lance **Campagne > Ranger tous les bouts dans la bibliothèque** : il ajoute tous les prefabs qui ont un `MapChunk`.
 
-## Le repère conseillé (comme les exemples)
+## Le repère conseillé (comme les bouts fournis)
 
 ```
-          vue de côté                         Sortie ●→   (sur le plateau, 1,5 m avant son bord)
-                                   ┌──────────────────────┐  plateau (sol de la Sortie)
-                                   │ mur                  
-                         prises  o │                      
-                                o  │                      
-   Entree ●→  .........  1,5 m  ...│  ← face du mur à z = 1,5
-   (sol du bout précédent)
+   vue de côté                                         plafond
+   ┌──────────────────────────────────────────────────────────┐
+   │                                       Sortie ●→ ┌────────┤ tunnel 1,5 m
+   │                                  galerie ───────┘        │ → bout suivant
+   │                         prises o ┌──────────────────────┐
+   │                                o │  bloc d'escalade     │
+   porte                            o │                      │
+   Entree ●→   sol de la salle   ...  │  ← face du mur       │
+   └──────────────────────────────────┴──────────────────────┘
+   z = 1,5 (mur de la porte)
 ```
 
-- L'Entree est en (0, 0, 0) et regarde vers +Z.
-- La face du mur est à **z = 1,5**.
-- Le plateau du haut commence derrière le mur.
-- La Sortie est sur le plateau, avec du sol jusqu'à 1,5 m devant elle.
+- L'Entree est en (0, 0, 0) et regarde vers +Z ; le mur de la porte est à **z = 1,5**.
+- Le haut du bloc est la **galerie** ; la Sortie est au fond de la galerie, à l'entrée du tunnel.
+- Pour le confort (claustrophobie) : salles **larges**, plafond **à environ 4 m au-dessus** du point le plus haut où l'on marche, bien éclairées. Les passages étroits restent rares et courts.
 
-## Bouts d'exemple fournis
+## Bouts fournis
 
 | Prefab | Type | Difficulté | Idée |
 |---|---|---|---|
-| `Chunk_Depart` | Depart | | Grand sol, le joueur apparaît sur l'Entree |
-| `Chunk_Mur_Facile` | Normal | 1-2 | 8 m, beaucoup de prises, 1 rebord |
-| `Chunk_Mur_Zigzag` | Normal | 2-4 | 10 m, prises espacées, 2 rebords |
+| `Chunk_Depart` | Depart | | Salle de départ fermée, le joueur apparaît sur l'Entree |
+| `Chunk_Mur_Facile` | Normal | 1-2 | Mur de 8 m, prise tous les 0,65 m, 1 rebord |
+| `Chunk_Mur_Zigzag` | Normal | 2-4 | Mur de 10 m, chemin sinueux (0,8 m), 2 rebords |
 | `Chunk_Mur_Trou` | Normal | 3-5 | Zone sans prise : piton, barre ou double saut (pitons à ramasser au pied) |
-| `Chunk_Virage_Droite` / `_Gauche` | Normal | 1-5 | La suite repart à 90° |
-| `Chunk_Repos` | Repos | | Checkpoint + Jet + Double saut |
+| `Chunk_Virage_Droite` / `_Gauche` | Normal | 1-5 | Mur de 6 m, la sortie part sur le côté (90°) |
+| `Chunk_Salle_Haute` | Normal | 1-3 | Grande salle de 12 m de large, mur de 9 m |
+| `Chunk_Couloir_Puits` | Normal | 2-5 | Le seul couloir étroit, court, qui s'ouvre sur un grand puits |
+| `Chunk_Atrium` | Normal | 3-5 | Très grande salle, deux étages avec une mezzanine (piton) |
+| `Chunk_Tube_Barres` | Normal | 2-5 | Tube vertical traversé de barres qu'on escalade (une tous les 0,75 m) |
+| `Chunk_Repos` / `Chunk_Salle_Repos_Interieure` | Repos | | Checkpoint + Jet + Double saut |
 | `Chunk_Arrivee` | Arrivee | | Checkpoint + drapeau |
 
-Pour les régénérer, lance **Campagne > Créer les bouts d'exemple**. ⚠️ Cela écrase les prefabs de même nom : copie-les avant si tu les as modifiés.
+Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. ⚠️ Cela écrase ces prefabs (tes propres bouts, comme `Chunk_Nouveau`, ne sont pas touchés) : copie-les avant si tu les as modifiés.
 
 ## Réglages du générateur (objet `CampaignGenerator`)
 
@@ -87,5 +98,5 @@ Pour les régénérer, lance **Campagne > Créer les bouts d'exemple**. ⚠️ C
 - **Chevauchements** : si un bout rentre dans une partie déjà posée (ex : trop de virages du même côté), le générateur essaie un autre bout. Plus tu as de bouts variés, mieux c'est.
 - **Monstres** : tu peux mettre une zone (`MonsterZone`) et un `MonsterSpawner` dans un bout, comme dans `ClimbingMapBuilder`.
 - **Checkpoints** : n'importe quel bout peut en contenir un (composant `Checkpoint` + BoxCollider), pas seulement les Repos.
-- **Taille** : garde la silhouette verte (1,8 m) en tête. Les prises sont espacées de 0,45 à 0,6 m en hauteur dans les exemples.
+- **Taille** : garde la silhouette verte (1,8 m) en tête. Dans les bouts fournis, il y a UNE prise tous les 0,65 m (facile) à 0,95 m (dur), en alternant gauche et droite.
 - **Menu principal** : les entrées (texte, scène à charger) se modifient dans l'Inspector de l'objet `MainMenu` de la scène `MainMenu`. Pour ajouter une scène au jeu compilé, lance **Jeu > Mettre à jour les Build Settings** (et ajoute-la dans `GameScenesBuilder.GameScenes`).
