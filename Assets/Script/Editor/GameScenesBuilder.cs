@@ -43,7 +43,7 @@ public static class GameScenesBuilder
         floor.name = "Sol";
         floor.transform.position = new Vector3(0f, -0.5f, 0f);
         floor.transform.localScale = new Vector3(20f, 1f, 20f);
-        var floorMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Mur.mat");
+        var floorMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Sol.mat");
         if (floorMat != null) floor.GetComponent<MeshRenderer>().sharedMaterial = floorMat;
 
         var menu = new GameObject("MainMenu").AddComponent<MainMenu>();

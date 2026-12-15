@@ -44,7 +44,7 @@ public static class CampaignEditorTools
 
         // Départ : un grand sol. Le joueur apparaît sur l'Entree.
         var b = new ChunkBuilder("Chunk_Depart", MapChunk.ChunkType.Depart, 1, 5, 1f, 1);
-        b.Box("Sol", new Vector3(0f, -0.5f, 1f), new Vector3(12f, 1f, 12f), b.Wall_);
+        b.Box("Sol", new Vector3(0f, -0.5f, 1f), new Vector3(12f, 1f, 12f), AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Sol.mat") ?? b.Wall_);
         b.Sortie(new Vector3(0f, 0f, 2f), 0f);
         made.Add(b.Save(ChunksFolder + "/Chunk_Depart.prefab"));
 

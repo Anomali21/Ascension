@@ -44,7 +44,7 @@ public static class ClimbingMapBuilder
         root = new GameObject(RootName).transform;
         Undo.RegisterCreatedObjectUndo(root.gameObject, "Construire la map");
 
-        Box("Sol", new Vector3(0f, -0.5f, 5f), new Vector3(80f, 1f, 80f), wallMat);
+        Box("Sol", new Vector3(0f, -0.5f, 5f), new Vector3(80f, 1f, 80f), AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Sol.mat") ?? wallMat);
 
         BuildMainWall();     // A
         BuildPlateau();      // B

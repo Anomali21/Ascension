@@ -43,7 +43,7 @@ public static class TestArenaBuilder
         root = new GameObject(RootName).transform;
         Undo.RegisterCreatedObjectUndo(root.gameObject, "Aire d'essais");
 
-        Box("Sol", new Vector3(0f, -0.5f, 0f), new Vector3(70f, 1f, 70f), wallMat, root);
+        Box("Sol", new Vector3(0f, -0.5f, 0f), new Vector3(70f, 1f, 70f), AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Sol.mat") ?? wallMat, root);
         Label("AIRE D'ESSAIS\nmarche sur les dalles pour tester", new Vector3(0f, 3f, 3f), 0.25f, root);
         ZoneLight(Vector3.zero + Vector3.up * 4f, root, 8f);
         Checkpoint(Vector3.zero, root);

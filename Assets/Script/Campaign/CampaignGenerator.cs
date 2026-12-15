@@ -121,6 +121,7 @@ public class CampaignGenerator : MonoBehaviour
         if (prefab.Entree == null) { Debug.LogError($"[Campagne] {prefab.name} n'a pas d'Entree."); return null; }
         MapChunk chunk = Instantiate(prefab, root);
         chunk.name = $"{Placed.Count:00}_{prefab.name}";
+        if (Application.isPlaying) WorldUV.Apply(chunk.transform); // textures à la bonne taille
         if (prev != null)
         {
             if (prev.Sortie == null) { Debug.LogError($"[Campagne] {prev.name} n'a pas de Sortie."); DestroyChunk(chunk); return null; }
