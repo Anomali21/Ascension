@@ -58,12 +58,18 @@ public class ClimbingLocomotion : MonoBehaviour
     [SerializeField] private float swingDamping = 1.5f;
 
     [Header("Ledge Mantling")]
-    [Tooltip("Releasing the top of a flat surface with the head above it = climbing onto it.")]
+    [Tooltip("Letting go near the top of a platform (its edge OR a hold just below it) with the head above the hand\n" +
+             "= climbing onto it.")]
     [SerializeField] private bool enableMantle = true;
     [Tooltip("How far (m) the head must be above the hand to be able to mantle.")]
-    [SerializeField] private float mantleHeadClearance = 0.25f;
-    [Tooltip("Distance (m) past the hand's position at which the player is placed on the surface.")]
-    [SerializeField] private float mantleForward = 0.4f;
+    [SerializeField] private float mantleHeadClearance = 0.1f;
+    [Tooltip("First distance (m) past the hand at which the player is placed on the surface;\n" +
+             "if there is no room there, 1.5x and 2.25x this distance are tried.")]
+    [SerializeField] private float mantleForward = 0.35f;
+    [Tooltip("How high above the hand (m) the walkable top may be (a hold a little below the edge still works).")]
+    [SerializeField] private float mantleReachUp = 0.7f;
+    [Tooltip("Duration (s) of the smooth move onto the platform.")]
+    [SerializeField] private float mantleDuration = 0.25f;
 
     [Header("Ground Walking (left stick)")]
     [SerializeField] private bool enableStickWalk = true;
@@ -199,6 +205,7 @@ public class ClimbingLocomotion : MonoBehaviour
         // The held object disappeared in the meantime (recalled bar, destroyed object...): let go.
         if (IsClimbing && !activeHand.GrabTargetValid) activeHand.Release();
 
+        if (IsMantling) { UpdateMantle(dt); return; } // gliding onto a platform: nothing else moves the body
         if (IsClimbing) ClimbingMovement(dt);
         else FreeMovement(dt);
 
@@ -430,34 +437,82 @@ public class ClimbingLocomotion : MonoBehaviour
     /// <returns>True if the player was moved onto the ledge.</returns>
     private bool TryMantle(ClimbHand hand)
     {
-        if (!enableMantle || !hand.LastReleaseWasFlatSurface || head == null) return false;
+        if (!enableMantle || head == null) return false;
 
         Vector3 anchor = hand.LastAnchorWorldPosition;
         if (head.position.y < anchor.y + mantleHeadClearance) return false; // not pulled up enough
         if (anchor.y < transform.position.y + controller.stepOffset) return false; // that's the ground under our feet
 
-        // Move a bit onto the surface, in the "body -> hand" direction.
+        // Direction "body -> hand" (onto the platform).
         Vector3 inward = anchor - head.position;
         inward.y = 0f;
         if (inward.sqrMagnitude < 0.0001f) inward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
-        Vector3 feet = anchor + inward.normalized * mantleForward + Vector3.up * 0.02f;
+        inward.Normalize();
 
-        // Is there room for the body there? (our own capsule is disabled during the test)
         float radius = controller.radius;
         float height = Mathf.Max(controller.height, radius * 2f);
-        controller.enabled = false;
-        bool blocked = Physics.CheckCapsule(feet + Vector3.up * (radius + 0.05f), feet + Vector3.up * (height - radius),
-                                            radius, ~0, QueryTriggerInteraction.Ignore);
-        if (!blocked)
+        controller.enabled = false; // our own capsule must not block the probes
+        try
         {
-            // The capsule bottom is offset from the rig pivot (in VR the player walks around their room).
-            Vector3 capsuleOffset = transform.TransformVector(new Vector3(controller.center.x, 0f, controller.center.z));
-            transform.position = feet - capsuleOffset;
-            velocity = Vector3.zero;
-            lastGroundedTime = Time.time;
+            // Try a few spots further and further onto the platform. For each, look down for a walkable top
+            // between mantleReachUp above the hand and 0.3 m below it (the hand may hold the edge or a hold under it).
+            foreach (float k in new[] { 1f, 1.5f, 2.25f })
+            {
+                Vector3 probe = anchor + inward * (mantleForward * k) + Vector3.up * mantleReachUp;
+                if (Physics.CheckSphere(probe, 0.05f, ~0, QueryTriggerInteraction.Ignore)) continue; // probe starts inside a wall
+                if (!Physics.Raycast(probe, Vector3.down, out RaycastHit hit, mantleReachUp + 0.3f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (hit.normal.y < 0.7f) continue; // too steep to stand on
+
+                Vector3 feet = hit.point + Vector3.up * 0.02f;
+                bool blocked = Physics.CheckCapsule(feet + Vector3.up * (radius + 0.05f), feet + Vector3.up * (height - radius),
+                                                    radius, ~0, QueryTriggerInteraction.Ignore);
+                if (blocked) continue;
+
+                // The capsule bottom is offset from the rig pivot (in VR the player walks around their room).
+                Vector3 capsuleOffset = transform.TransformVector(new Vector3(controller.center.x, 0f, controller.center.z));
+                StartMantle(feet - capsuleOffset);
+                return true;
+            }
+            return false;
         }
+        finally
+        {
+            if (!IsMantling) controller.enabled = true;
+        }
+    }
+
+    // ---- Smooth mantle (the body glides onto the platform instead of teleporting) ----
+    private Vector3 mantleFrom, mantleTo;
+    private float mantleTime = -1f;
+
+    /// <summary>True while the player is gliding onto a platform (movement and gravity are paused).</summary>
+    public bool IsMantling => mantleTime >= 0f;
+
+    private void StartMantle(Vector3 target)
+    {
+        mantleFrom = transform.position;
+        mantleTo = target;
+        mantleTime = 0f;
+        velocity = Vector3.zero;
+        controller.enabled = false; // the glide may brush the edge: collisions are already checked at the target
+    }
+
+    /// <summary>Moves the rig along a short arc (up first, then forward) toward the mantle target.</summary>
+    private void UpdateMantle(float dt)
+    {
+        mantleTime += dt;
+        float t = Mathf.Clamp01(mantleTime / Mathf.Max(0.01f, mantleDuration));
+        float s = t * t * (3f - 2f * t); // smoothstep
+        // Rise faster than the forward motion so the body clears the edge.
+        Vector3 pos = Vector3.Lerp(mantleFrom, mantleTo, s);
+        pos.y = Mathf.Lerp(mantleFrom.y, mantleTo.y, Mathf.Sin(t * Mathf.PI * 0.5f));
+        transform.position = pos;
+        if (t < 1f) return;
+
+        mantleTime = -1f;
         controller.enabled = true;
-        return !blocked;
+        velocity = Vector3.zero;
+        lastGroundedTime = Time.time;
     }
 
     // ------------------------------------------------------------------
@@ -484,6 +539,7 @@ public class ClimbingLocomotion : MonoBehaviour
     {
         foreach (ClimbHand h in hands) { h.Release(); h.Stamina?.Refill(); }
         activeHand = null;
+        mantleTime = -1f; // abort a glide in progress
         velocity = Vector3.zero;
         // An active CharacterController cannot be "teleported": disable it during the move.
         controller.enabled = false;

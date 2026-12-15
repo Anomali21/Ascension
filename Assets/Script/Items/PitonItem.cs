@@ -43,6 +43,13 @@ public class PitonItem : Item
             : Quaternion.FromToRotation(Vector3.up, hit.normal);
         GameObject piton = pitonPrefab != null ? Instantiate(pitonPrefab, hit.point, rot) : BuildPiton(hit.point, rot);
         piton.name = "Piton (planté)";
+
+        // The hand that planted it is free again (ready to grab the piton); the rest stay in the inventory.
+        if (Owner != null)
+        {
+            ClimbHand holder = Owner.HandHolding(this);
+            if (holder != null) Owner.Equip(holder, null);
+        }
         return true;
     }
 

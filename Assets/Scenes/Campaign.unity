@@ -1051,8 +1051,10 @@ MonoBehaviour:
   ropeDamping: 12
   swingDamping: 1.5
   enableMantle: 1
-  mantleHeadClearance: 0.25
-  mantleForward: 0.4
+  mantleHeadClearance: 0.1
+  mantleForward: 0.35
+  mantleReachUp: 0.7
+  mantleDuration: 0.25
   enableStickWalk: 1
   walkSpeed: 2
   snapTurnAngle: 45

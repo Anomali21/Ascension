@@ -42,7 +42,7 @@ Components added automatically at runtime:
 ### 2.1 Locomotion — `ClimbingLocomotion`
 Two states:
 - **Attached** (at least one hand grabbing): the rig is moved so that the grabbing hand stays on its anchor point; a spring-pendulum adds swing. Pulling the hand down raises the body.
-- **Free**: gravity, momentum inherited from the release ("launch"), thumbstick walking, ledge mantling.
+- **Free**: gravity, momentum inherited from the release ("launch"), thumbstick walking, ledge mantling (`TryMantle`: on the last release, if the head is ≥ 0.1 m above the hand, look down from 0.7 m above the hand at 0.35 / 0.53 / 0.79 m onto the platform for a walkable top with room for the body; works from the edge itself or from a hold up to ~0.7 m below it; the body then glides there in 0.25 s, `IsMantling`).
 - **Snap turn** (right stick, 45° per flick, `snapTurnAngle`): the rig rotates around the head on the ground, or around the grabbing hand while climbing (the grip is kept). Disabled while the right-hand item menu is open. Lets players turn around without physically turning (Link cable, small play area).
 
 Public hooks used by items: `AddImpulse`, `SetVelocity`, `StartSlowFall`, `Respawn`, `SetRespawnPoint` (used by `Checkpoint`).
@@ -83,7 +83,7 @@ The grab collider is unchanged by the random look, so gameplay is not affected.
 
 ### 4.1 Model
 - `Item` (abstract): id, display name, colour, icon, charges (−1 = infinite), cooldown, `TryUse → OnUse`, virtual `PreviewModel`, `HasOwnHeldModel`, `Status`.
-- Concrete items: `HammerItem` (melee, animated held model; every monster hit spawns an `ImpactBurst`: short flash + stretched sparks, built in code with `Resources/M_ImpactSpark` + `Tex_SoftDot`), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold; throwing empties the hand so it can climb, and pressing use with an EMPTY hand — `Item.OnEmptyHandUse` — recalls the bar into that hand), `PitonItem` (places a hold on a wall), `DoubleJumpItem`. (The former `JetItem` slow-fall item was removed from the game.)
+- Concrete items: `HammerItem` (melee, animated held model; every monster hit spawns an `ImpactBurst`: short flash + stretched sparks, built in code with `Resources/M_ImpactSpark` + `Tex_SoftDot`), `GrappleBarItem` + `ThrownBar` (throwable bar that becomes a hold; throwing empties the hand so it can climb, and pressing use with an EMPTY hand — `Item.OnEmptyHandUse` — recalls the bar into that hand), `PitonItem` (places a hold on a wall; the hand is emptied afterwards so it can grab the piton), `DoubleJumpItem`. (The former `JetItem` slow-fall item was removed from the game.)
 - VR aiming: `PlayerInventory.AimDirection` uses the controller anchor forward directly (`aimOffsetEuler` = 0, OVR anchor convention). Runtime holds (planted piton, thrown bar) are added with `ClimbHold.AddFixed` (no random look: a random-look hold re-orients itself against the nearest wall in Start and recolors itself). `ThrownBar.StickAt` also syncs the interpolated Rigidbody, otherwise a bar stuck at point-blank range was dragged back to its spawn point. Placement raycasts (piton, bar stuck at point-blank) use `Item.RaycastFromHand`, which starts 0.35 m behind the hand: a VR controller pushed into a wall would otherwise make the ray start inside the collider and hit a face deep inside the wall. `Item.IsInHand` lets an item leave the fist while staying equipped: the thrown bar is hidden from the hand (open hand) until it returns.
 - `IDamageable`: implemented by monsters, hit by hammer / thrown bar.
 
