@@ -1,6 +1,8 @@
-# Technical Documentation — VR Climbing Game
+# Technical Documentation — Ascension (VR Climbing Game)
 
 Unity **6000.0.42f1** · Universal Render Pipeline · Meta XR SDK (OpenXR) · target: **Meta Quest** (tested with Quest Pro over Link) · desktop fallback mode (mouse + keyboard).
+
+Product name: **Ascension** (`PlayerSettings.productName`) — used as the desktop window title and for the built executable (`Ascension.exe`). The Unity project folder itself is still named `My project`.
 
 > All source code is documented with XML doc comments (`///`). This document gives the big picture: architecture, data flow, conventions, editor tooling and known limitations. For member-level details, read the code or let your IDE show the XML docs.
 
