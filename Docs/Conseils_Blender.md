@@ -101,7 +101,7 @@ Sur chaque PNG : **sRGB (Color Texture) ❌** (le vert est une donnée, pas une 
 
 ## 5. Ambiance sombre : ce qui marche bien
 
-L'ambiance est déjà réglée dans Unity par le menu **Escalade > Appliquer l'ambiance sombre** : brume, nuit, lune faible et **lampe frontale**. Côté modèles :
+L'ambiance est déjà réglée dans Unity par le menu **Ascension > Apply the dark ambience** : brume, nuit, lune faible et **lampe frontale**. Côté modèles :
 
 - **Lisibilité avant tout** : dans le noir, le joueur doit repérer les **prises** de loin. Fais-les plus claires ou plus chaudes que la roche, ou avec une légère **émission** (champignons luminescents, cristaux, runes). C'est ce qui guide le chemin.
 - **Roche** : couleur sombre mais *roughness* variée (zones mouillées brillantes qui accrochent la lampe frontale). Les textures CC0 gratuites de **Poly Haven** et **ambientCG** sont parfaites.

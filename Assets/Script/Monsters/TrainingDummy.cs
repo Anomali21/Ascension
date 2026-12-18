@@ -40,6 +40,6 @@ public class TrainingDummy : Monster
 
     private void RefreshLabel()
     {
-        if (label != null) label.text = $"Mannequin\ncoups : {hits}";
+        if (label != null) label.text = $"Dummy\nhits: {hits}";
     }
 }

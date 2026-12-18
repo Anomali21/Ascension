@@ -3,7 +3,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Builds the test arena (menu Escalade > Construire l'aire d'essais): an open area where every feature can be tested.
+/// Builds the test arena (menu Ascension > Build the training area): an open area where every feature can be tested.
 /// </summary>
 /// <remarks>
 /// <para>Built in the currently open scene under "Aire_Essais" (running the menu again rebuilds it, with Undo support).</para>
@@ -39,7 +39,7 @@ public static class TestArenaBuilder
     /// <summary>
     /// Rebuilds the whole test arena (floor, central checkpoint, zones 1 to 7) and moves the player to the centre.
     /// </summary>
-    [MenuItem("Escalade/Construire l'aire d'essais")]
+    [MenuItem("Ascension/Build the training area")]
     public static void Build()
     {
         holdPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HoldPrefabPath);
@@ -49,10 +49,10 @@ public static class TestArenaBuilder
         GameObject old = GameObject.Find(RootName);
         if (old != null) Undo.DestroyObjectImmediate(old);
         root = new GameObject(RootName).transform;
-        Undo.RegisterCreatedObjectUndo(root.gameObject, "Aire d'essais");
+        Undo.RegisterCreatedObjectUndo(root.gameObject, "Training area");
 
         Box("Sol", new Vector3(0f, -0.5f, 0f), new Vector3(70f, 1f, 70f), AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Sol.mat") ?? wallMat, root);
-        Label("AIRE D'ESSAIS\nmarche sur les dalles pour tester", new Vector3(0f, 3f, 3f), 0.25f, root);
+        Label("TRAINING AREA\nstep on the pads to test", new Vector3(0f, 3f, 3f), 0.25f, root);
         ZoneLight(Vector3.zero + Vector3.up * 4f, root, 8f);
         Checkpoint(Vector3.zero, root);
 
@@ -67,12 +67,12 @@ public static class TestArenaBuilder
         var player = Object.FindFirstObjectByType<ClimbingLocomotion>();
         if (player != null)
         {
-            Undo.RecordObject(player.transform, "Placer le joueur");
+            Undo.RecordObject(player.transform, "Place the player");
             player.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
         }
         ApplyBrightAmbience();
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-        Debug.Log("[TestArenaBuilder] Aire d'essais construite.");
+        Debug.Log("[TestArenaBuilder] Training area built.");
     }
 
     // ------------------------------------------------------------------
@@ -83,7 +83,7 @@ public static class TestArenaBuilder
     private static void Zone1_Holds(Vector3 o)
     {
         Transform z = Group("1_Prises_Endurance", o);
-        Label("1. PRISES & ENDURANCE", o + new Vector3(0f, 9.5f, 0f), 0.3f, z);
+        Label("1. HOLDS & STAMINA", o + new Vector3(0f, 9.5f, 0f), 0.3f, z);
         ZoneLight(o + new Vector3(0f, 5f, -3f), z, 12f);
         // 6 x 8 m wall, front face towards -Z (towards the centre, where the player comes from).
         Box("Mur", o + new Vector3(0f, 4f, 0.5f), new Vector3(6f, 8f, 1f), wallMat, z);
@@ -93,15 +93,15 @@ public static class TestArenaBuilder
                 Hold(o + new Vector3(x + ((int)(y * 2) % 2) * 0.35f, y, -0.08f), z);
         Box("Rebord_3m", o + new Vector3(-2f, 3f, -0.3f), new Vector3(1.5f, 0.2f, 0.6f), ledgeMat, z);
         Box("Rebord_6m", o + new Vector3(2f, 6f, -0.3f), new Vector3(1.5f, 0.2f, 0.6f), ledgeMat, z);
-        Pad("Remplir l'endurance", DebugPad.PadAction.RemplirEndurance, o + new Vector3(-1.5f, 0f, -3f), padGoodMat, z);
-        Pad("Vider l'endurance", DebugPad.PadAction.ViderEndurance, o + new Vector3(1.5f, 0f, -3f), padHitMat, z);
+        Pad("Refill stamina", DebugPad.PadAction.RemplirEndurance, o + new Vector3(-1.5f, 0f, -3f), padGoodMat, z);
+        Pad("Drain stamina", DebugPad.PadAction.ViderEndurance, o + new Vector3(1.5f, 0f, -3f), padHitMat, z);
     }
 
     // 2. Flat surfaces & mantling: blocks of increasing height and slopes of increasing steepness.
     private static void Zone2_Flat(Vector3 o)
     {
         Transform z = Group("2_Surfaces_Plates", o);
-        Label("2. SURFACES PLATES & HISSAGE\nattrape le dessus, hisse-toi, lâche", o + new Vector3(0f, 5f, 0f), 0.25f, z);
+        Label("2. FLAT SURFACES & MANTLING\ngrab the top, pull yourself up, let go", o + new Vector3(0f, 5f, 0f), 0.25f, z);
         ZoneLight(o + new Vector3(0f, 5f, -3f), z, 12f);
         Box("Bloc_1m2", o + new Vector3(-3f, 0.6f, 0f), new Vector3(2f, 1.2f, 2f), ledgeMat, z);
         Box("Bloc_2m", o + new Vector3(0f, 1f, 0f), new Vector3(2f, 2f, 2f), ledgeMat, z);
@@ -119,14 +119,14 @@ public static class TestArenaBuilder
     private static void Zone3_Items(Vector3 o)
     {
         Transform z = Group("3_Objets", o);
-        Label("3. OBJETS\nramasse-les (ils reviennent après 3 s)", o + new Vector3(0f, 5f, -2f), 0.25f, z);
+        Label("3. ITEMS\npick them up (they respawn after 3 s)", o + new Vector3(0f, 5f, -2f), 0.25f, z);
         ZoneLight(o + new Vector3(0f, 5f, -2f), z, 12f);
         for (int i = 0; i < AllItems.Length; i++)
             Pickup(AllItems[i], o + new Vector3(-3f + i * 1.5f, 1.2f, -3f), z);
         Box("Mur_Nu_Piton", o + new Vector3(0f, 4f, 1f), new Vector3(6f, 8f, 1f), wallMat, z);
-        Label("mur sans prise : plante des pitons !", o + new Vector3(0f, 2.5f, 0.4f), 0.15f, z);
+        Label("wall without holds: place pitons!", o + new Vector3(0f, 2.5f, 0.4f), 0.15f, z);
         Box("Mur_Lointain_Barre", o + new Vector3(0f, 5f, 20f), new Vector3(10f, 10f, 1f), wallMat, z);
-        Label("cible pour la barre (20 m)", o + new Vector3(0f, 10.8f, 19.4f), 0.3f, z);
+        Label("bar target (20 m)", o + new Vector3(0f, 10.8f, 19.4f), 0.3f, z);
         ZoneLight(o + new Vector3(0f, 6f, 16f), z, 10f);
     }
 
@@ -134,7 +134,7 @@ public static class TestArenaBuilder
     private static void Zone4_Fall(Vector3 o)
     {
         Transform z = Group("4_Chute", o);
-        Label("4. CHUTE\ndouble saut, rattrapage", o + new Vector3(-3f, 4f, 0f), 0.25f, z);
+        Label("4. FALLING\ndouble jump, catching a hold", o + new Vector3(-3f, 4f, 0f), 0.25f, z);
         ZoneLight(o + new Vector3(-3f, 5f, 0f), z, 12f);
         Box("Tour", o + new Vector3(2f, 10f, 0f), new Vector3(3f, 20f, 3f), wallMat, z);
         // Holds on the west face (towards the centre), alternating left/right, plus catch ledges.
@@ -146,14 +146,14 @@ public static class TestArenaBuilder
         top.SetParent(z, false);
         top.position = o + new Vector3(2f, 20.05f, 0f);
         ZoneLight(o + new Vector3(2f, 22f, 0f), z, 8f);
-        Pad("Monter en haut de la tour", DebugPad.PadAction.Teleporter, o + new Vector3(-3f, 0f, -2.5f), padMat, z, target: top);
+        Pad("Go to the top of the tower", DebugPad.PadAction.Teleporter, o + new Vector3(-3f, 0f, -2.5f), padMat, z, target: top);
     }
 
     // 5. Monsters: a training dummy to hit with the hammer, pads spawning each monster type, and a "give all items" pad.
     private static void Zone5_Monsters(Vector3 o)
     {
         Transform z = Group("5_Monstres", o);
-        Label("5. MONSTRES\nmarteau sur le mannequin", o + new Vector3(0f, 4.5f, 0f), 0.25f, z);
+        Label("5. MONSTERS\nhammer on the dummy", o + new Vector3(0f, 4.5f, 0f), 0.25f, z);
         ZoneLight(o + new Vector3(0f, 5f, 0f), z, 14f);
 
         // Training dummy (trigger collider so hammer hits are detected without blocking the player).
@@ -165,7 +165,7 @@ public static class TestArenaBuilder
         dummy.GetComponent<Collider>().isTrigger = true;
         dummy.GetComponent<Renderer>().sharedMaterial = padHitMat;
         dummy.AddComponent<TrainingDummy>();
-        Label("Mannequin", dummy.transform.position + Vector3.up * 1.3f, 0.15f, dummy.transform);
+        Label("Dummy", dummy.transform.position + Vector3.up * 1.3f, 0.15f, dummy.transform);
 
         // Monster spawn pads, inside a 16 x 10 x 14 m monster zone.
         Zone("Zone_Monstres", o + new Vector3(0f, 4f, -1f), new Vector3(16f, 10f, 14f), z);
@@ -173,18 +173,18 @@ public static class TestArenaBuilder
         flySpot.SetParent(z, false); flySpot.position = o + new Vector3(-3f, 3f, 4f);
         var tentSpot = new GameObject("Apparition_Tentacules").transform;
         tentSpot.SetParent(z, false); tentSpot.position = o + new Vector3(4f, 0.5f, 4f);
-        Pad("Monstre volant", DebugPad.PadAction.FaireApparaitreMonstre, o + new Vector3(-2.5f, 0f, -3f), padHitMat, z,
+        Pad("Flying monster", DebugPad.PadAction.FaireApparaitreMonstre, o + new Vector3(-2.5f, 0f, -3f), padHitMat, z,
             target: flySpot, monster: AssetDatabase.LoadAssetAtPath<Monster>(MonstersFolder + "FlyingMonster.prefab"));
-        Pad("Monstre à tentacules", DebugPad.PadAction.FaireApparaitreMonstre, o + new Vector3(2.5f, 0f, -3f), padHitMat, z,
+        Pad("Tentacle monster", DebugPad.PadAction.FaireApparaitreMonstre, o + new Vector3(2.5f, 0f, -3f), padHitMat, z,
             target: tentSpot, monster: AssetDatabase.LoadAssetAtPath<Monster>(MonstersFolder + "TentacleMonster.prefab"));
-        Pad("Recevoir tous les objets", DebugPad.PadAction.DonnerTousLesObjets, o + new Vector3(0f, 0f, -5f), padGoodMat, z);
+        Pad("Get all items", DebugPad.PadAction.DonnerTousLesObjets, o + new Vector3(0f, 0f, -5f), padGoodMat, z);
     }
 
     // 6. Tentacle monster room: a closed room that doubles as the monster's zone, so the monster never leaves it.
     private static void Zone6_TentacleRoom(Vector3 o)
     {
         Transform z = Group("6_Salle_Tentacules", o);
-        Label("6. SALLE DU MONSTRE A TENTACULES\nil ne sort pas de la salle", o + new Vector3(0f, 6.5f, 4.6f), 0.25f, z);
+        Label("6. TENTACLE MONSTER ROOM\nit never leaves the room", o + new Vector3(0f, 6.5f, 4.6f), 0.25f, z);
         // 9 x 5 x 9 m room, 2 m wide door on the north side (towards the centre), 2 m wide slot in the ceiling.
         const float w = 9f, h = 5f, t = 0.4f;
         Box("Mur_Sud", o + new Vector3(0f, h / 2f, -w / 2f), new Vector3(w, h, t), wallMat, z);
@@ -212,11 +212,11 @@ public static class TestArenaBuilder
     private static void Zone7_Effects(Vector3 o)
     {
         Transform z = Group("7_Effets", o);
-        Label("7. EFFETS & MORT", o + new Vector3(0f, 3.5f, 0f), 0.3f, z);
+        Label("7. EFFECTS & DEATH", o + new Vector3(0f, 3.5f, 0f), 0.3f, z);
         ZoneLight(o + new Vector3(0f, 4f, 0f), z, 10f);
-        Pad("Coup léger", DebugPad.PadAction.CoupLeger, o + new Vector3(-2.5f, 0f, 0f), padHitMat, z);
-        Pad("Coup fort", DebugPad.PadAction.CoupFort, o + new Vector3(0f, 0f, 0f), padHitMat, z);
-        Pad("Mort", DebugPad.PadAction.Mort, o + new Vector3(2.5f, 0f, 0f), padHitMat, z);
+        Pad("Light hit", DebugPad.PadAction.CoupLeger, o + new Vector3(-2.5f, 0f, 0f), padHitMat, z);
+        Pad("Heavy hit", DebugPad.PadAction.CoupFort, o + new Vector3(0f, 0f, 0f), padHitMat, z);
+        Pad("Death", DebugPad.PadAction.Mort, o + new Vector3(2.5f, 0f, 0f), padHitMat, z);
     }
 
     // ------------------------------------------------------------------

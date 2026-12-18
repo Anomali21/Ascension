@@ -42,7 +42,7 @@ public abstract class Item : MonoBehaviour
     [Tooltip("Identifier: two items with the same id stack (their charges are added together).\n" +
              "Empty = the script's class name.")]
     [SerializeField] private string itemId = "";
-    [SerializeField] private string displayName = "Objet";
+    [SerializeField] private string displayName = "Item";
     [Tooltip("Color of the item in the UI.")]
     [SerializeField] private Color color = Color.white;
     [Tooltip("Optional: item image (shown on the ground for pickups when the item has no 3D model).")]

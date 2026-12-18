@@ -10,7 +10,7 @@ using UnityEngine;
 /// </para>
 /// <para>
 /// Optional random look ("Random Look" section): at startup the hold picks a random SHAPE
-/// (from <c>shapes</c>, generated with the editor menu "Escalade &gt; Créer les formes de prises")
+/// (from <c>shapes</c>, generated with the editor menu "Ascension &gt; Create the hold shapes")
 /// and a random COLOR, snaps itself against the nearest wall (its local Z axis points into the wall)
 /// and glows slightly to catch the eye. Its size is its Scale (X = width, Y = height, Z = thickness).
 /// </para>

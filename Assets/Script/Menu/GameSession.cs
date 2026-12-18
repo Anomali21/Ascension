@@ -31,16 +31,16 @@ public static class GameSession
         // In the editor, this works even if the scene is not in the Build Settings.
         if (UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>(scenePath) == null)
         {
-            Debug.LogError($"[GameSession] Scène introuvable : {scenePath}");
+            Debug.LogError($"[GameSession] Scene not found: {scenePath}");
             return;
         }
         UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
             scenePath, new LoadSceneParameters(LoadSceneMode.Single));
 #else
-        // In a build, the scene must be in File > Build Settings (menu Jeu > Mettre à jour les Build Settings).
+        // In a build, the scene must be in File > Build Settings (menu Game > Update the Build Settings).
         if (SceneUtility.GetBuildIndexByScenePath(scenePath) < 0)
         {
-            Debug.LogError($"[GameSession] Scène absente des Build Settings : {scenePath}");
+            Debug.LogError($"[GameSession] Scene missing from Build Settings: {scenePath}");
             return;
         }
         SceneManager.LoadScene(scenePath);

@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Procedural wall and floor textures (menu Escalade > Générer les textures murs et sol).
+/// Procedural wall and floor textures (menu Ascension > Generate the wall and floor textures).
 /// </summary>
 /// <remarks>
 /// <para>Computes (no external image needed) two seamlessly tiling 512 x 512 textures, each with its normal map:</para>
@@ -22,7 +22,7 @@ public static class MapTextureGenerator
     private const int Size = 512;
 
     /// <summary>Generates both texture sets (albedo + normal map), imports them and assigns them to the map materials.</summary>
-    [MenuItem("Escalade/Générer les textures murs et sol")]
+    [MenuItem("Ascension/Generate the wall and floor textures")]
     public static void Generate()
     {
         if (!AssetDatabase.IsValidFolder(TexFolder.TrimEnd('/')))
@@ -40,7 +40,7 @@ public static class MapTextureGenerator
         Apply("M_Map_Tunnel", rock, rockN, new Color(0.85f, 0.8f, 0.76f), 0.4f, 0.15f);
         Apply("M_Map_Sol", slab, slabN, Color.white, 0.5f, 0.25f);
         AssetDatabase.SaveAssets();
-        Debug.Log("[Textures] Textures murs et sol générées.");
+        Debug.Log("[Textures] Wall and floor textures generated.");
     }
 
     // ------------------------------------------------------------------

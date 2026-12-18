@@ -47,7 +47,7 @@ public class Checkpoint : MonoBehaviour
         player.SetRespawnPoint(spawn);
         activated = true;
         SetColor(activeColor);
-        Debug.Log($"[Checkpoint] {name} activé.");
+        Debug.Log($"[Checkpoint] {name} activated.");
     }
 
     /// <summary>Tints the zone's renderer (uses an instanced material so other checkpoints are unaffected).</summary>

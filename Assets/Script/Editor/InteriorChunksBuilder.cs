@@ -2,7 +2,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Generates every campaign chunk as an enclosed indoor room (menu <c>Campagne &gt; Reconstruire tous les bouts de map</c>).
+/// Generates every campaign chunk as an enclosed indoor room (menu <c>Campaign &gt; Rebuild all map chunks</c>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -47,13 +47,13 @@ public static class InteriorChunksBuilder
     private static Material shellMat, climbMat, floorMat, ledgeMat, flagMat, barMat;
 
     // Menu wrapper: warns that the generated chunks will be overwritten.
-    [MenuItem("Campagne/Reconstruire tous les bouts de map", priority = 1)]
+    [MenuItem("Campaign/Rebuild all map chunks", priority = 1)]
     private static void BuildAllMenu()
     {
-        if (EditorUtility.DisplayDialog("Reconstruire les bouts",
-                "Tous les bouts générés (Départ, Murs, Virages, Salles, Tube...) vont être recréés.\n" +
-                "Les modifications faites à la main dans CES bouts seront perdues.\n" +
-                "Tes propres bouts (ex. Chunk_Nouveau) ne sont pas touchés.", "Reconstruire", "Annuler"))
+        if (EditorUtility.DisplayDialog("Rebuild chunks",
+                "All generated chunks (Start, Walls, Turns, Rooms, Tube...) will be recreated.\n" +
+                "Manual changes made to THESE chunks will be lost.\n" +
+                "Your own chunks (e.g. Chunk_Nouveau) are not touched.", "Rebuild", "Cancel"))
             BuildAll();
     }
 
@@ -79,7 +79,7 @@ public static class InteriorChunksBuilder
         BuildPillarOverVoid();
 
         CampaignEditorTools.RefreshLibrary();
-        Debug.Log("[Campagne] Bouts de map reconstruits.");
+        Debug.Log("[Campaign] Map chunks rebuilt.");
     }
 
     /// <summary>Builds an editable template chunk (a small climbing room) at the given asset path.</summary>
@@ -249,7 +249,7 @@ public static class InteriorChunksBuilder
     private const float LegacyShift = 3f;    // how far the old content is pushed back from the Entree (m)
     private const float LegacyMinHalfWidth = 3f;
 
-    [MenuItem("Campagne/Fermer les anciens bouts sélectionnés (salle + tunnel)", priority = 3)]
+    [MenuItem("Campaign/Enclose the selected legacy chunks (room + tunnel)", priority = 3)]
     private static void EncloseSelectedMenu()
     {
         int done = 0;
@@ -258,8 +258,8 @@ public static class InteriorChunksBuilder
             string path = AssetDatabase.GetAssetPath(o);
             if (path.EndsWith(".prefab") && EncloseLegacyChunk(path)) done++;
         }
-        EditorUtility.DisplayDialog("Fermer les anciens bouts",
-            done > 0 ? done + " bout(s) transformé(s) en salle fermée." : "Sélectionne un ou plusieurs prefabs de bouts ouverts (ancien modèle) dans le dossier Project.", "OK");
+        EditorUtility.DisplayDialog("Enclose legacy chunks",
+            done > 0 ? done + " chunk(s) turned into an enclosed room." : "Select one or more open (legacy) chunk prefabs in the Project folder.", "OK");
     }
 
     /// <summary>
@@ -285,7 +285,7 @@ public static class InteriorChunksBuilder
             var mc = contents.GetComponent<MapChunk>();
             if (mc == null || mc.Entree == null || mc.Sortie == null || contents.transform.Find("Sortie_Tunnel") != null)
             {
-                Debug.LogWarning("[Campagne] " + path + " : pas un ancien bout ouvert (ou déjà fermé), ignoré.");
+                Debug.LogWarning("[Campaign] " + path + ": not a legacy open chunk (or already enclosed), skipped.");
                 return false;
             }
 
@@ -321,7 +321,7 @@ public static class InteriorChunksBuilder
             mc.Sortie.localRotation = Quaternion.identity;
 
             PrefabUtility.SaveAsPrefabAsset(contents, path);
-            Debug.Log($"[Campagne] {path} fermé : salle {2f * hw:0.#} m de large, sortie à {top:0.#} m, plafond {ceil:0.#} m.");
+            Debug.Log($"[Campaign] {path} enclosed: room {2f * hw:0.#} m wide, exit at {top:0.#} m, ceiling {ceil:0.#} m.");
             return true;
         }
         finally
@@ -801,7 +801,7 @@ public static class InteriorChunksBuilder
         public GameObject Prefab(string kitName, Vector3 pos, float yaw)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MapKit + kitName + ".prefab");
-            if (prefab == null) { Debug.LogWarning("MapKit manquant : " + kitName); return null; }
+            if (prefab == null) { Debug.LogWarning("MapKit missing: " + kitName); return null; }
             var g = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
             g.transform.localPosition = pos;
             g.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
@@ -824,7 +824,7 @@ public static class InteriorChunksBuilder
         public void Pickup(string itemName, Vector3 pos, int amount)
         {
             var item = AssetDatabase.LoadAssetAtPath<Item>(ItemsFolder + "Item_" + itemName + ".prefab");
-            if (item == null) { Debug.LogWarning("Objet introuvable : Item_" + itemName); return; }
+            if (item == null) { Debug.LogWarning("Item not found: Item_" + itemName); return; }
             var g = new GameObject("Ramasser_" + itemName);
             g.transform.SetParent(root.transform, false);
             g.transform.localPosition = pos;
@@ -855,7 +855,7 @@ public static class InteriorChunksBuilder
             {
                 string path = MonsterFolder + (kind == "Tentacule" ? "TentacleMonster" : "FlyingMonster") + ".prefab";
                 var monster = AssetDatabase.LoadAssetAtPath<Monster>(path);
-                if (monster == null) { Debug.LogWarning("Monstre introuvable : " + path); continue; }
+                if (monster == null) { Debug.LogWarning("Monster not found: " + path); continue; }
                 var g = new GameObject("Monstre_" + kind);
                 g.transform.SetParent(zone.transform.parent, false);
                 g.transform.localPosition = pos;

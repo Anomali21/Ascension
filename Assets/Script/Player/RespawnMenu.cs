@@ -34,10 +34,10 @@ public class RespawnMenu : MonoBehaviour
     [SerializeField] private Color selectedColor = new Color(1f, 0.9f, 0.7f);
 
     [Header("Texts")]
-    [SerializeField] private string title = "TU ES MORT";
+    [SerializeField] private string title = "YOU ARE DEAD";
     // Named "menuOptions" (not "options") so the old 3-entry list serialized in scenes is ignored.
     // The order must match the switch in Choose().
-    [SerializeField] private string[] menuOptions = { "Réapparaître au checkpoint", "Recommencer au début", "Menu principal", "Quitter" };
+    [SerializeField] private string[] menuOptions = { "Respawn at checkpoint", "Restart from the beginning", "Main menu", "Quit" };
     private string[] options => menuOptions;
 
     private PlayerHealth health;
@@ -107,7 +107,7 @@ public class RespawnMenu : MonoBehaviour
     public void Choose(int index)
     {
         SetVisible(false);
-        Debug.Log($"[RespawnMenu] Choix : {options[index]}");
+        Debug.Log($"[RespawnMenu] Selected: {options[index]}");
         switch (index)
         {
             case 0: health.RequestRespawn(); break;
@@ -142,7 +142,7 @@ public class RespawnMenu : MonoBehaviour
             optionTexts[i] = CreateText("Option_" + i, font, mat, new Vector3(0f, -0.005f - i * 0.022f, 0f), 1f);
 
         CreateText("Aide", font, mat, new Vector3(0f, -0.105f, 0f), 0.8f).text =
-            "PC : molette / Z-S puis Entrée ou clic     VR : stick puis gâchette";
+            "PC: mouse wheel / Z-S then Enter or click     VR: stick then trigger";
         Refresh();
     }
 

@@ -71,7 +71,7 @@ public class CampaignGenerator : MonoBehaviour
     public void Generate(int usedSeed)
     {
         Clear();
-        if (library == null) { Debug.LogError("[Campagne] Pas de bibliothèque (ChunkLibrary) !"); return; }
+        if (library == null) { Debug.LogError("[Campaign] No library (ChunkLibrary)!"); return; }
         UsedSeed = usedSeed;
         rng = new System.Random(usedSeed);
         root = new GameObject(RootName).transform;
@@ -79,7 +79,7 @@ public class CampaignGenerator : MonoBehaviour
 
         // 1. Start
         MapChunk prev = Spawn(Pick(library.OfType(MapChunk.ChunkType.Depart)), null);
-        if (prev == null) { Debug.LogError("[Campagne] Il faut au moins un bout de type Depart."); return; }
+        if (prev == null) { Debug.LogError("[Campaign] At least one chunk of type Depart is required."); return; }
 
         // 2. Climbing chunks (+ rest stops). Each Normal chunk is used at most once (0 = every one of them, once).
         List<MapChunk> allNormal = library.OfType(MapChunk.ChunkType.Normal);
@@ -108,7 +108,7 @@ public class CampaignGenerator : MonoBehaviour
 
         var names = new System.Text.StringBuilder();
         foreach (var c in Placed) names.Append(c.name.Replace("(Clone)", "")).Append(" > ");
-        Debug.Log($"[Campagne] Graine {usedSeed} : {Placed.Count} bouts. {names}FIN");
+        Debug.Log($"[Campaign] Seed {usedSeed}: {Placed.Count} chunks. {names}END");
     }
 
     /// <summary>
@@ -144,7 +144,7 @@ public class CampaignGenerator : MonoBehaviour
             bool passable = PassageClear(prev, chunk, out string blocker);
             if (passable && !Overlaps(chunk)) { Commit(chunk); return chunk; }
             if (!passable)
-                Debug.LogWarning($"[Campagne] {prefab.name} rejeté après {prefabOf[prev].name} : la sortie donne contre « {blocker} ».");
+                Debug.LogWarning($"[Campaign] {prefab.name} rejected after {prefabOf[prev].name}: its exit runs into \"{blocker}\".");
             // Overlap (e.g. a turn that loops back onto the map) or blocked junction -> try another chunk.
             Placed.Remove(chunk);
             DestroyChunk(chunk);
@@ -152,7 +152,7 @@ public class CampaignGenerator : MonoBehaviour
         }
 
         // Last resort: accept an overlap, but never a blocked junction (the player would be stuck).
-        Debug.LogWarning("[Campagne] Tous les bouts chevauchent la map ou bloquent la sortie : on garde le premier passable.");
+        Debug.LogWarning("[Campaign] Every chunk overlaps the map or blocks the exit: keeping the first passable one.");
         foreach (MapChunk prefab in candidates)
         {
             MapChunk chunk = Spawn(prefab, prev);
@@ -161,7 +161,7 @@ public class CampaignGenerator : MonoBehaviour
             Placed.Remove(chunk);
             DestroyChunk(chunk);
         }
-        Debug.LogError("[Campagne] Aucun bout ne laisse passer le joueur après " + prefabOf[prev].name + ".");
+        Debug.LogError("[Campaign] No chunk lets the player through after " + prefabOf[prev].name + ".");
         return null;
     }
 
@@ -220,13 +220,13 @@ public class CampaignGenerator : MonoBehaviour
     private MapChunk Spawn(MapChunk prefab, MapChunk prev)
     {
         if (prefab == null) return null;
-        if (prefab.Entree == null) { Debug.LogError($"[Campagne] {prefab.name} n'a pas d'Entree."); return null; }
+        if (prefab.Entree == null) { Debug.LogError($"[Campaign] {prefab.name} has no Entree (entry)."); return null; }
         MapChunk chunk = Instantiate(prefab, root);
         chunk.name = $"{Placed.Count:00}_{prefab.name}";
         if (Application.isPlaying) WorldUV.Apply(chunk.transform); // textures at the correct world scale
         if (prev != null)
         {
-            if (prev.Sortie == null) { Debug.LogError($"[Campagne] {prev.name} n'a pas de Sortie."); DestroyChunk(chunk); return null; }
+            if (prev.Sortie == null) { Debug.LogError($"[Campaign] {prev.name} has no Sortie (exit)."); DestroyChunk(chunk); return null; }
             chunk.AlignEntreeTo(prev.Sortie.position, prev.Sortie.rotation);
         }
         else
@@ -295,14 +295,14 @@ public class CampaignGenerator : MonoBehaviour
     //  Cleanup + editor preview
     // ------------------------------------------------------------------
 
-    [ContextMenu("Aperçu (nouvelle graine)")]
+    [ContextMenu("Preview (new seed)")]
     private void PreviewNewSeed() => Generate(Random.Range(1, int.MaxValue));
 
-    [ContextMenu("Aperçu (graine 'seed')")]
+    [ContextMenu("Preview ('seed' value)")]
     private void PreviewSeed() => Generate(seed);
 
     /// <summary>Destroys every generated campaign root (including editor previews) and resets the generator's state.</summary>
-    [ContextMenu("Effacer l'aperçu")]
+    [ContextMenu("Clear preview")]
     public void Clear()
     {
         Placed.Clear();

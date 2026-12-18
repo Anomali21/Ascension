@@ -7,10 +7,10 @@ using UnityEngine;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item><b>Automatic mode</b> (menu Escalade > Prises : coller automatiquement au décor, on by default): when a hold
+/// <item><b>Automatic mode</b> (menu Ascension > Holds: auto-snap to the scenery, on by default): when a hold
 /// (<see cref="ClimbHold"/>) has been moved in the Scene view, it is snapped as soon as the mouse button is released:
 /// its back is placed against the nearest surface and it is turned to face away from it.</item>
-/// <item><b>Manual command</b> (Escalade > Coller les prises sélectionnées au décor, Alt+H): snaps every selected hold,
+/// <item><b>Manual command</b> (Ascension > Snap the selected holds to the scenery, Alt+H): snaps every selected hold,
 /// including holds nested under a selected parent.</item>
 /// </list>
 /// The search uses <see cref="Collider.ClosestPoint"/> against the solid colliders of the hold's own scene, so it works
@@ -22,7 +22,7 @@ using UnityEngine;
 public static class HoldSnapper
 {
     private const string PrefKey = "HoldSnapper.Auto";
-    private const string AutoMenu = "Escalade/Prises : coller automatiquement au décor";
+    private const string AutoMenu = "Ascension/Holds: auto-snap to the scenery";
 
     /// <summary>Maximum distance (metres) between a hold and a surface for the snap to happen.</summary>
     public const float MaxDistance = 1.5f;
@@ -57,7 +57,7 @@ public static class HoldSnapper
     }
 
     /// <summary>Snaps every selected hold (and holds under selected objects) to the nearest surface.</summary>
-    [MenuItem("Escalade/Coller les prises sélectionnées au décor &h", priority = 51)]
+    [MenuItem("Ascension/Snap the selected holds to the scenery &h", priority = 51)]
     public static void SnapSelection()
     {
         int n = 0, total = 0;
@@ -67,7 +67,7 @@ public static class HoldSnapper
                 total++;
                 if (Snap(h)) n++;
             }
-        Debug.Log($"[Prises] {n}/{total} prise(s) collée(s) au décor.");
+        Debug.Log($"[Holds] {n}/{total} hold(s) snapped to the scenery.");
     }
 
     // Records holds whose position was changed through the editor (Move tool, inspector...).
@@ -112,7 +112,7 @@ public static class HoldSnapper
         snapping = true;
         try
         {
-            Undo.RecordObject(t, "Coller la prise");
+            Undo.RecordObject(t, "Snap hold");
             t.SetPositionAndRotation(point + normal * (back - Embed), Quaternion.LookRotation(-normal, up));
             PrefabUtility.RecordPrefabInstancePropertyModifications(t);
         }

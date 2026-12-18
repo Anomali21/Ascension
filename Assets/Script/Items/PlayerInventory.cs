@@ -265,7 +265,7 @@ public class PlayerInventory : MonoBehaviour
         Item current = ItemIn(hand);
         menuIndex = current != null ? items.IndexOf(current) + 1 : 0;
         stickWasPushed = true; // the stick must be released first
-        if (logUses) Debug.Log($"[Inventaire] Menu ouvert : main {(hand == leftHand ? "gauche" : "droite")}");
+        if (logUses) Debug.Log($"[Inventory] Menu opened: {(hand == leftHand ? "left" : "right")} hand");
         Buzz(hand);
         Changed?.Invoke();
     }
@@ -306,7 +306,7 @@ public class PlayerInventory : MonoBehaviour
         // A hand hanging on a hold cannot take an item (an item-holding hand cannot climb).
         if (item != null && hand != null && hand.IsGrabbing)
         {
-            if (logUses) Debug.Log($"[Inventaire] Main {(hand == leftHand ? "gauche" : "droite")} accrochée : impossible de prendre {item.DisplayName}");
+            if (logUses) Debug.Log($"[Inventory] {(hand == leftHand ? "Left" : "Right")} hand is holding on: cannot take {item.DisplayName}");
             Buzz(hand);
             return false;
         }
@@ -319,7 +319,7 @@ public class PlayerInventory : MonoBehaviour
         if (left) leftItem = item; else rightItem = item;
 
         lastChangeTime = Time.time;
-        if (logUses) Debug.Log($"[Inventaire] Main {(left ? "gauche" : "droite")} : {(item != null ? item.DisplayName : "rien")}");
+        if (logUses) Debug.Log($"[Inventory] {(left ? "Left" : "Right")} hand: {(item != null ? item.DisplayName : "nothing")}");
         Changed?.Invoke();
         return true;
     }
@@ -366,14 +366,14 @@ public class PlayerInventory : MonoBehaviour
             foreach (Item it in items)
             {
                 if (!it.OnEmptyHandUse(ctx)) continue;
-                if (logUses) Debug.Log($"[Inventaire] {it.DisplayName} : rappelé (main vide)");
+                if (logUses) Debug.Log($"[Inventory] {it.DisplayName}: recalled (empty hand)");
                 Changed?.Invoke();
                 return true;
             }
             return false;
         }
         bool used = item.TryUse(ctx);
-        if (logUses) Debug.Log($"[Inventaire] {item.DisplayName} : {(used ? "utilisé" : "impossible maintenant")}");
+        if (logUses) Debug.Log($"[Inventory] {item.DisplayName}: {(used ? "used" : "not possible now")}");
         Changed?.Invoke();
         return used;
     }

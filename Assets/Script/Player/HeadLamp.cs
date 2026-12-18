@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 /// and its head has no lamp yet, one is added automatically (a spot light plus a small point-light aura).
 /// </para>
 /// <para>
-/// If the lamp already exists in the scene (editor menu "Escalade &gt; Appliquer l'ambiance sombre"),
+/// If the lamp already exists in the scene (editor menu "Ascension &gt; Apply the dark ambience"),
 /// that one is kept, so it can be tuned in the Inspector on a per-scene basis.
 /// Lamps are identified by GameObject name (<see cref="LampName"/>, <see cref="AuraName"/>).
 /// </para>

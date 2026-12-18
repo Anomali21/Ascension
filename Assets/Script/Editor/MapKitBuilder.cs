@@ -2,7 +2,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Map construction kit (menu Escalade > Créer le kit de construction).
+/// Map construction kit (menu Ascension > Create the building kit).
 /// </summary>
 /// <remarks>
 /// <para>Creates ready-to-place prefabs for building maps, in Assets/Asset/Prefab/MapKit/:</para>
@@ -27,7 +27,7 @@ public static class MapKitBuilder
     private static Material wall, ledge, floor, pad, metal, bulb;
 
     /// <summary>Creates (or recreates) every prefab of the construction kit.</summary>
-    [MenuItem("Escalade/Créer le kit de construction")]
+    [MenuItem("Ascension/Create the building kit")]
     public static void BuildAll()
     {
         if (!AssetDatabase.IsValidFolder(Folder.TrimEnd('/')))
@@ -106,7 +106,7 @@ public static class MapKitBuilder
         BuildDarkZone();
 
         AssetDatabase.SaveAssets();
-        Debug.Log("[MapKit] Kit de construction créé dans " + Folder);
+        Debug.Log("[MapKit] Building kit created in " + Folder);
     }
 
     // ------------------------------------------------------------------

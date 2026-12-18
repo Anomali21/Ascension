@@ -13571,12 +13571,12 @@ MonoBehaviour:
   titleColor: {r: 0.75, g: 0.05, b: 0.05, a: 1}
   optionColor: {r: 0.6, g: 0.6, b: 0.6, a: 1}
   selectedColor: {r: 1, g: 0.9, b: 0.7, a: 1}
-  title: TU ES MORT
+  title: YOU ARE DEAD
   menuOptions:
-  - "R\xE9appara\xEEtre au checkpoint"
-  - "Recommencer au d\xE9but"
-  - Menu principal
-  - Quitter
+  - Respawn at checkpoint
+  - Restart from the beginning
+  - Main menu
+  - Quit
 --- !u!1001 &1591479787
 PrefabInstance:
   m_ObjectHideFlags: 0

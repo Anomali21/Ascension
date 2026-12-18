@@ -21,7 +21,7 @@ public class CampaignTests
     public void SetUp()
     {
         library = AssetDatabase.LoadAssetAtPath<ChunkLibrary>(CampaignEditorTools.LibraryPath);
-        Assert.IsNotNull(library, "Bibliothèque introuvable : " + CampaignEditorTools.LibraryPath);
+        Assert.IsNotNull(library, "Library not found: " + CampaignEditorTools.LibraryPath);
     }
 
     /// <summary>Destroys everything the test created, including the generated campaign root (the Test Runner works in a temporary scene).</summary>
@@ -57,10 +57,10 @@ public class CampaignTests
     [Test]
     public void Library_HasEveryChunkType()
     {
-        Assert.IsNotEmpty(library.OfType(MapChunk.ChunkType.Depart), "Il faut au moins un bout Depart.");
-        Assert.IsNotEmpty(library.OfType(MapChunk.ChunkType.Normal), "Il faut au moins un bout Normal.");
-        Assert.IsNotEmpty(library.OfType(MapChunk.ChunkType.Arrivee), "Il faut au moins un bout Arrivee.");
-        CollectionAssert.AllItemsAreNotNull(library.chunks, "Un bout de la bibliothèque a été supprimé : relance Campagne > Ranger tous les bouts.");
+        Assert.IsNotEmpty(library.OfType(MapChunk.ChunkType.Depart), "At least one Depart chunk is required.");
+        Assert.IsNotEmpty(library.OfType(MapChunk.ChunkType.Normal), "At least one Normal chunk is required.");
+        Assert.IsNotEmpty(library.OfType(MapChunk.ChunkType.Arrivee), "At least one Arrivee chunk is required.");
+        CollectionAssert.AllItemsAreNotNull(library.chunks, "A library chunk was deleted: run Campaign > Add all chunks to the library again.");
     }
 
     /// <summary>Verifies every difficulty level from 1 to 5 has at least one normal chunk.</summary>
@@ -71,7 +71,7 @@ public class CampaignTests
         {
             int level = d;
             Assert.IsTrue(library.OfType(MapChunk.ChunkType.Normal).Exists(c => c.FitsDifficulty(level)),
-                $"Aucun bout Normal pour la difficulté {d}.");
+                $"No Normal chunk for difficulty {d}.");
         }
     }
 
@@ -88,17 +88,17 @@ public class CampaignTests
         // Colliders of a freshly instantiated object must be synced before ClosestPoint/bounds queries.
         Physics.SyncTransforms();
 
-        Assert.IsNotNull(c.Entree, "Pas d'Entree.");
+        Assert.IsNotNull(c.Entree, "No Entree (entry).");
         if (c.Type != MapChunk.ChunkType.Arrivee)
         {
-            Assert.IsNotNull(c.Sortie, "Pas de Sortie.");
-            Assert.IsTrue(MapChunkEditor.HasFloor(c, c.Sortie.position), "Pas de sol sous la Sortie.");
+            Assert.IsNotNull(c.Sortie, "No Sortie (exit).");
+            Assert.IsTrue(MapChunkEditor.HasFloor(c, c.Sortie.position), "No floor under the Sortie.");
             Assert.IsTrue(MapChunkEditor.HasFloor(c, c.Sortie.position + c.Sortie.forward * 1.4f),
-                "Le sol ne va pas jusqu'à 1,5 m devant la Sortie.");
-            Assert.AreEqual(0f, Vector3.Angle(Vector3.up, c.Sortie.up), 0.5f, "La Sortie est penchée (rotation X ou Z).");
+                "The floor does not reach 1.5 m in front of the Sortie.");
+            Assert.AreEqual(0f, Vector3.Angle(Vector3.up, c.Sortie.up), 0.5f, "The Sortie is tilted (X or Z rotation).");
         }
         if (c.Type == MapChunk.ChunkType.Depart)
-            Assert.IsTrue(MapChunkEditor.HasFloor(c, c.Entree.position), "Départ : pas de sol sous l'Entree.");
+            Assert.IsTrue(MapChunkEditor.HasFloor(c, c.Entree.position), "Start: no floor under the Entree.");
     }
 
     // Test case source: names of all non-null chunks in the library (empty if the library is missing).
@@ -128,16 +128,16 @@ public class CampaignTests
             var placed = gen.Placed;
 
             // Start + 6 Normal + 1 Rest (after the 3rd) + Finish = 9
-            Assert.AreEqual(9, placed.Count, $"Graine {seed} : mauvais nombre de bouts.");
-            Assert.AreEqual(MapChunk.ChunkType.Depart, placed[0].Type, $"Graine {seed} : ne commence pas par un Départ.");
-            Assert.AreEqual(MapChunk.ChunkType.Arrivee, placed[placed.Count - 1].Type, $"Graine {seed} : ne finit pas par une Arrivée.");
+            Assert.AreEqual(9, placed.Count, $"Seed {seed}: wrong number of chunks.");
+            Assert.AreEqual(MapChunk.ChunkType.Depart, placed[0].Type, $"Seed {seed}: does not start with a Depart chunk.");
+            Assert.AreEqual(MapChunk.ChunkType.Arrivee, placed[placed.Count - 1].Type, $"Seed {seed}: does not end with an Arrivee chunk.");
 
             for (int i = 1; i < placed.Count; i++)
             {
                 Assert.AreEqual(0f, Vector3.Distance(placed[i - 1].Sortie.position, placed[i].Entree.position), 0.01f,
-                    $"Graine {seed} : {placed[i].name} n'est pas collé au bout précédent.");
+                    $"Seed {seed}: {placed[i].name} is not attached to the previous chunk.");
                 Assert.AreEqual(0f, Quaternion.Angle(placed[i - 1].Sortie.rotation, placed[i].Entree.rotation), 0.5f,
-                    $"Graine {seed} : {placed[i].name} n'est pas tourné comme la Sortie précédente.");
+                    $"Seed {seed}: {placed[i].name} is not rotated like the previous Sortie.");
             }
 
             // Adjacent chunks touch by design, so only pairs at least 2 apart are checked; bounds are shrunk by 0.2 m

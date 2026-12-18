@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   itemId: 
-  displayName: Barre
+  displayName: Bar
   color: {r: 0.7, g: 0.75, b: 0.8, a: 1}
   charges: -1
   cooldown: 0.3

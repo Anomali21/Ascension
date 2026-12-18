@@ -22,7 +22,7 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 
 ## Créer un bout de map pas à pas
 
-1. Menu **Campagne > Nouveau bout de map (modèle)**.
+1. Menu **Campaign > New map chunk (template)**.
    Un prefab `Chunk_Nouveau` est créé, ajouté à la bibliothèque et ouvert **dans la vue Scene** (l'onglet Game reste vide en mode prefab, c'est normal).
    C'est une **salle fermée** : porte d'entrée, sol, murs, plafond, un bloc d'escalade avec des prises, et le **tunnel de sortie** au-dessus du bloc.
 2. **Renomme-le** (ex : `Chunk_Cheminee`) dans le dossier `Chunks`.
@@ -46,7 +46,7 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 8. Ouvre `Campaign.unity` puis fais **clic droit sur le composant CampaignGenerator > Aperçu (nouvelle graine)**.
    Tu vois une campagne générée **sans lancer le jeu**. Recommence pour d'autres graines, puis **Effacer l'aperçu**.
 
-> Tu as fait un bout par copier-coller (Ctrl+D) ou à la main ? Lance **Campagne > Ranger tous les bouts dans la bibliothèque** : il ajoute tous les prefabs qui ont un `MapChunk`.
+> Tu as fait un bout par copier-coller (Ctrl+D) ou à la main ? Lance **Campaign > Add all chunks to the library** : il ajoute tous les prefabs qui ont un `MapChunk`.
 
 ## Le repère conseillé (comme les bouts fournis)
 
@@ -65,7 +65,7 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 
 - L'Entree est en (0, 0, 0) et regarde vers +Z ; le mur de la porte est à **z = 1,5**.
 - Le haut du bloc est la **galerie** ; la Sortie est au fond de la galerie, à l'entrée du tunnel.
-- **Ancien bout ouvert** (mur juste devant l'Entree, pas de murs autour) : sélectionne son prefab dans le dossier Project puis **Campagne > Fermer les anciens bouts sélectionnés**. Le contenu recule de 3 m et une salle fermée (sol, porte, murs, plafond, tunnel de sortie) est construite autour.
+- **Ancien bout ouvert** (mur juste devant l'Entree, pas de murs autour) : sélectionne son prefab dans le dossier Project puis **Campaign > Enclose the selected legacy chunks**. Le contenu recule de 3 m et une salle fermée (sol, porte, murs, plafond, tunnel de sortie) est construite autour.
 - **Laisse au moins 3 m libres devant l'Entree** (sol de la salle, puis la porte en z = 1,5) : le tunnel du bout précédent débouche là. Un mur collé à l'Entree bloquerait le joueur ; le générateur refuse alors le bout (message « rejeté … la sortie donne contre … » dans la Console).
 - **Trous pour la barre** : laisse une bande sans prises de 1,5 à 2 m de haut sur le mur (au-dessus d'un rebord, c'est idéal) ; le joueur y plante la barre pour passer. Les bouts fournis en ont presque tous.
 - Pour le confort (claustrophobie) : salles **larges**, plafond **à environ 4 m au-dessus** du point le plus haut où l'on marche, bien éclairées. Les passages étroits restent rares et courts.
@@ -87,7 +87,7 @@ Depart  →  Normal  →  Normal  →  Normal  →  Repos  →  Normal  →  ...
 | `Chunk_Repos` / `Chunk_Salle_Repos_Interieure` | Repos | | Checkpoint + Piton + Double saut |
 | `Chunk_Arrivee` | Arrivee | | Checkpoint + drapeau |
 
-Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. ⚠️ Cela écrase ces prefabs (tes propres bouts, comme `Chunk_Nouveau`, ne sont pas touchés) : copie-les avant si tu les as modifiés.
+Pour les régénérer, lance **Campaign > Rebuild all map chunks**. ⚠️ Cela écrase ces prefabs (tes propres bouts, comme `Chunk_Nouveau`, ne sont pas touchés) : copie-les avant si tu les as modifiés.
 
 ## Réglages du générateur (objet `CampaignGenerator`)
 
@@ -103,4 +103,4 @@ Pour les régénérer, lance **Campagne > Reconstruire tous les bouts de map**. 
 - **Monstres** : mets une zone (`MonsterZone`, boîte trigger qui couvre la salle) et un `MonsterSpawner` par monstre (FlyingMonster = insecte, TentacleMonster). `Respawn Delay` négatif = il ne revient pas une fois tué ; `Spawn Chance` < 1 = monstre rare (ex. 0,3 ≈ une partie sur trois). Les bouts fournis : un insecte dans la Salle haute, le Couloir-puits, l'Atrium, la Grande paroi et le Pilier (il revient 25 s après avoir été tué), et un seul monstre à tentacules dans toute la campagne (sur le rebord du haut de la Grande paroi). Pas de monstres dans le départ, les salles de repos et les passages étroits.
 - **Checkpoints** : n'importe quel bout peut en contenir un (composant `Checkpoint` + BoxCollider), pas seulement les Repos.
 - **Taille** : garde la silhouette verte (1,8 m) en tête. Dans les bouts fournis, il y a UNE prise tous les 0,65 m (facile) à 0,95 m (dur), en alternant gauche et droite.
-- **Menu principal** : les entrées (texte, scène à charger) se modifient dans l'Inspector de l'objet `MainMenu` de la scène `MainMenu`. Pour ajouter une scène au jeu compilé, lance **Jeu > Mettre à jour les Build Settings** (et ajoute-la dans `GameScenesBuilder.GameScenes`).
+- **Menu principal** : les entrées (texte, scène à charger) se modifient dans l'Inspector de l'objet `MainMenu` de la scène `MainMenu`. Pour ajouter une scène au jeu compilé, lance **Game > Update the Build Settings** (et ajoute-la dans `GameScenesBuilder.GameScenes`).

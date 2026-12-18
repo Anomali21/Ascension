@@ -57,7 +57,7 @@ public class DoubleJumpItem : Item
         get
         {
             if (locomotion == null || locomotion.IsGrounded || locomotion.IsClimbing) return "";
-            return airJumpsLeft > 0 ? "prêt" : "utilisé";
+            return airJumpsLeft > 0 ? "ready" : "used";
         }
     }
 }

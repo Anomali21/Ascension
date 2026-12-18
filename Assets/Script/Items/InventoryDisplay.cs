@@ -73,14 +73,14 @@ public class InventoryDisplay : MonoBehaviour
         bool left = inventory.MenuHand == inventory.LeftHand;
 
         var sb = new System.Text.StringBuilder();
-        sb.Append($"<color=#bbbbbb>MAIN {(left ? "GAUCHE" : "DROITE")}</color>\n");
+        sb.Append($"<color=#bbbbbb>{(left ? "LEFT" : "RIGHT")} HAND</color>\n");
         for (int i = 0; i <= items.Count; i++)
         {
             Item it = i > 0 ? items[i - 1] : null;
-            string line = it == null ? "Rien" : $"{it.DisplayName} {ChargesText(it)}".TrimEnd();
+            string line = it == null ? "Nothing" : $"{it.DisplayName} {ChargesText(it)}".TrimEnd();
             if (it != null && !string.IsNullOrEmpty(it.Status)) line += $" ({it.Status})";
             ClimbHand holder = inventory.HandHolding(it);
-            if (holder != null) line += holder == inventory.LeftHand ? " [G]" : " [D]";
+            if (holder != null) line += holder == inventory.LeftHand ? " [L]" : " [R]";
 
             if (i == inventory.MenuIndex)
             {
@@ -89,7 +89,7 @@ public class InventoryDisplay : MonoBehaviour
             }
             else sb.Append($"<color=#777777>{line}</color>\n");
         }
-        sb.Append($"<color=#888888>Stick : choisir   {(left ? "X" : "A")} : prendre</color>");
+        sb.Append($"<color=#888888>Stick: choose   {(left ? "X" : "A")}: take</color>");
         return sb.ToString();
     }
 
@@ -145,22 +145,22 @@ public class InventoryDisplay : MonoBehaviour
                 Color old = GUI.color;
                 GUI.color = sel ? c : Color.Lerp(c, Color.white, 0.4f) * new Color(1f, 1f, 1f, 0.8f);
                 if (sel) GUI.Box(new Rect(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), GUIContent.none);
-                GUI.Box(rect, it == null ? "0. Rien" : $"{i}. {it.DisplayName} {ChargesText(it)}\n{it.Status}", boxStyle);
+                GUI.Box(rect, it == null ? "0. Nothing" : $"{i}. {it.DisplayName} {ChargesText(it)}\n{it.Status}", boxStyle);
                 GUI.color = old;
             }
-            GUI.Label(new Rect(x0, y - 22f, 400f, 20f), "Molette / 1-9 : choisir    0 : rien    E : utiliser");
+            GUI.Label(new Rect(x0, y - 22f, 400f, 20f), "Wheel / 1-9: choose    0: nothing    E: use");
         }
         else
         {
             // Small, unobtrusive reminder of the held item.
             Item cur = inventory.SelectedItem;
             GUI.Label(new Rect(Screen.width - 260f, Screen.height - 28f, 250f, 20f),
-                      $"En main : {(cur != null ? cur.DisplayName : "rien")}   (TAB : inventaire)");
+                      $"Holding: {(cur != null ? cur.DisplayName : "nothing")}   (TAB: inventory)");
         }
 
         // --- Hand stamina ---
-        DrawStamina(new Rect(12f, Screen.height - 50f, 160f, 16f), "Main G", inventory.LeftHand);
-        DrawStamina(new Rect(12f, Screen.height - 28f, 160f, 16f), "Main D", inventory.RightHand);
+        DrawStamina(new Rect(12f, Screen.height - 50f, 160f, 16f), "Left hand", inventory.LeftHand);
+        DrawStamina(new Rect(12f, Screen.height - 28f, 160f, 16f), "Right hand", inventory.RightHand);
     }
 
     /// <summary>Draws a stamina bar (red to green, solid red when exhausted) with a label on its right.</summary>
@@ -173,7 +173,7 @@ public class InventoryDisplay : MonoBehaviour
         GUI.color = hand.Stamina.IsExhausted ? Color.red : Color.Lerp(Color.red, Color.green, v);
         GUI.DrawTexture(new Rect(r.x + 1, r.y + 1, (r.width - 2) * v, r.height - 2), Texture2D.whiteTexture);
         GUI.color = old;
-        GUI.Label(new Rect(r.xMax + 6f, r.y - 2f, 120f, 20f), label + (hand.Stamina.IsExhausted ? " (épuisée)" : ""));
+        GUI.Label(new Rect(r.xMax + 6f, r.y - 2f, 120f, 20f), label + (hand.Stamina.IsExhausted ? " (exhausted)" : ""));
     }
 
     /// <summary>"xN" for limited items, empty for infinite ones.</summary>

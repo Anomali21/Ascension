@@ -98,7 +98,7 @@ public class PlayerDamageEffects : MonoBehaviour
             if (playerCamera == null) playerCamera = Camera.main;
         }
         if (overlayShader == null) overlayShader = Shader.Find("Climbing/DamageOverlay");
-        if (overlayShader == null) { Debug.LogError("[PlayerDamageEffects] Shader Climbing/DamageOverlay introuvable."); enabled = false; return; }
+        if (overlayShader == null) { Debug.LogError("[PlayerDamageEffects] Shader Climbing/DamageOverlay not found."); enabled = false; return; }
 
         Texture2D handsTex = handsTexture != null ? handsTexture : DamageTextures.Hands(512, 288, 7);
         bloodVariants = bloodTextures != null && bloodTextures.Length > 0

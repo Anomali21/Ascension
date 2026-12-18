@@ -5,10 +5,10 @@ using UnityEngine;
 /// The list of map chunks the campaign generator can use (stored as a .asset file).
 /// </summary>
 /// <remarks>
-/// Create one via right-click in the Project window > Create > Campagne > Bibliothèque de bouts de map,
-/// or with the menu Campagne > Ranger tous les bouts dans la bibliothèque.
+/// Create one via right-click in the Project window > Create > Campaign > Map chunk library,
+/// or with the menu Campaign > Add all chunks to the library.
 /// </remarks>
-[CreateAssetMenu(menuName = "Campagne/Bibliothèque de bouts de map", fileName = "ChunkLibrary")]
+[CreateAssetMenu(menuName = "Campaign/Map chunk library", fileName = "ChunkLibrary")]
 public class ChunkLibrary : ScriptableObject
 {
     /// <summary>All chunk prefabs available to the generator (null entries are ignored).</summary>

@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Editor "Campagne" menu: creates map chunks, maintains the chunk library and builds the Campaign scene.
+/// Editor "Campaign" menu: creates map chunks, maintains the chunk library and builds the Campaign scene.
 /// </summary>
 /// <remarks>
 /// Full guide: Docs/Campagne_Bouts_De_Map.md
@@ -24,7 +24,7 @@ public static class CampaignEditorTools
     /// <summary>
     /// Creates a new template chunk (an enclosed climbing room with its exit tunnel), adds it to the library and opens it in prefab mode for editing.
     /// </summary>
-    [MenuItem("Campagne/Nouveau bout de map (modèle)", priority = 0)]
+    [MenuItem("Campaign/New map chunk (template)", priority = 0)]
     public static void NewChunk()
     {
         EnsureFolders();
@@ -34,7 +34,7 @@ public static class CampaignEditorTools
         Selection.activeObject = prefab;
         AssetDatabase.OpenAsset(prefab); // Open the prefab so the user can edit it right away.
         FocusSceneViewOnPrefabStage();
-        Debug.Log($"[Campagne] Nouveau bout créé : {path}. Modifie-le, puis lance la scène Campagne.");
+        Debug.Log($"[Campaign] New chunk created: {path}. Edit it, then run the Campaign scene.");
     }
 
     /// <summary>
@@ -57,7 +57,7 @@ public static class CampaignEditorTools
 
     /// <summary>
     /// Builds every generated chunk (start, walls, turns, halls, tube, rest rooms, finish) as enclosed rooms
-    /// and refreshes the library. Kept for <see cref="BuildCampaignScene"/>; the menu is <c>Campagne &gt; Reconstruire tous les bouts de map</c>.
+    /// and refreshes the library. Kept for <see cref="BuildCampaignScene"/>; the menu is <c>Campaign &gt; Rebuild all map chunks</c>.
     /// </summary>
     public static void CreateExampleChunks()
     {
@@ -70,7 +70,7 @@ public static class CampaignEditorTools
     /// sorted by chunk type then by name.
     /// </summary>
     /// <returns>The updated (and saved) library asset.</returns>
-    [MenuItem("Campagne/Ranger tous les bouts dans la bibliothèque", priority = 2)]
+    [MenuItem("Campaign/Add all chunks to the library", priority = 2)]
     public static ChunkLibrary RefreshLibrary()
     {
         var lib = GetOrCreateLibrary();
@@ -82,16 +82,16 @@ public static class CampaignEditorTools
             .ToList();
         EditorUtility.SetDirty(lib);
         AssetDatabase.SaveAssets();
-        Debug.Log($"[Campagne] Bibliothèque : {string.Join(", ", lib.chunks.Select(c => $"{c.name} ({c.Type})"))}");
+        Debug.Log($"[Campaign] Library: {string.Join(", ", lib.chunks.Select(c => $"{c.name} ({c.Type})"))}");
         return lib;
     }
 
     // Menu wrapper: asks for confirmation before overwriting an existing scene and lets the user save pending changes.
-    [MenuItem("Campagne/Créer la scène Campagne", priority = 20)]
+    [MenuItem("Campaign/Create the Campaign scene", priority = 20)]
     private static void BuildCampaignSceneMenu()
     {
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(GameSession.CampaignScene) != null &&
-            !EditorUtility.DisplayDialog("Campagne", "La scène Campaign existe déjà. La recréer ?", "Recréer", "Annuler"))
+            !EditorUtility.DisplayDialog("Campaign", "The Campaign scene already exists. Recreate it?", "Recreate", "Cancel"))
             return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         BuildCampaignScene();
@@ -117,7 +117,7 @@ public static class CampaignEditorTools
         GameScenesBuilder.SetStartingItems("Marteau", "Barre"); // Hammer + recallable bar; other items are picked up inside the chunks.
         EditorSceneManager.SaveScene(scene);
         GameScenesBuilder.UpdateBuildSettings();
-        Debug.Log("[Campagne] Scène Campaign créée.");
+        Debug.Log("[Campaign] Campaign scene created.");
     }
 
     // ------------------------------------------------------------------
@@ -163,16 +163,16 @@ public class MapChunkEditor : Editor
     public override void OnInspectorGUI()
     {
         EditorGUILayout.HelpBox(
-            "ENTREE (vert) : où le joueur arrive, au sol. Le sol sous l'Entree vient du bout précédent.\n" +
-            "SORTIE (rouge) : où commence le bout suivant. CE bout doit avoir du sol sous la Sortie, " +
-            "et 1,5 m devant (le tunnel de sortie ; la porte du bout suivant commence au bout).\n" +
-            "Garde la salle FERMÉE (murs + plafond) pour ne pas voir le reste du niveau.\n" +
-            "Flèche = vers l'avant (axe Z bleu). Tourner la Sortie de 90° = virage.",
+            "ENTREE (green): where the player arrives, on the ground. The floor under the Entree comes from the previous chunk.\n" +
+            "SORTIE (red): where the next chunk starts. THIS chunk must have floor under the Sortie, " +
+            "and 1.5 m in front of it (the exit tunnel; the next chunk's door starts at its end).\n" +
+            "Keep the room CLOSED (walls + ceiling) so the rest of the level cannot be seen.\n" +
+            "Arrow = forward (blue Z axis). Rotating the Sortie by 90° = a turn.",
             MessageType.Info);
         DrawDefaultInspector();
         EditorGUILayout.Space();
-        if (GUILayout.Button("Vérifier ce bout")) Check((MapChunk)target);
-        if (GUILayout.Button("Ranger tous les bouts dans la bibliothèque")) CampaignEditorTools.RefreshLibrary();
+        if (GUILayout.Button("Check this chunk")) Check((MapChunk)target);
+        if (GUILayout.Button("Add all chunks to the library")) CampaignEditorTools.RefreshLibrary();
     }
 
     // Validates the chunk layout and reports problems in a dialog: entry/exit present, floor under the exit and
@@ -180,25 +180,25 @@ public class MapChunkEditor : Editor
     private static void Check(MapChunk c)
     {
         var problems = new List<string>();
-        if (c.Entree == null) problems.Add("Pas d'Entree.");
+        if (c.Entree == null) problems.Add("No Entree (entry).");
         if (c.Type != MapChunk.ChunkType.Arrivee)
         {
-            if (c.Sortie == null) problems.Add("Pas de Sortie.");
+            if (c.Sortie == null) problems.Add("No Sortie (exit).");
             else
             {
-                if (!HasFloor(c, c.Sortie.position)) problems.Add("Pas de sol sous la Sortie.");
-                if (!HasFloor(c, c.Sortie.position + c.Sortie.forward * 1.4f)) problems.Add("Le sol ne va pas jusqu'à 1,5 m devant la Sortie.");
+                if (!HasFloor(c, c.Sortie.position)) problems.Add("No floor under the Sortie.");
+                if (!HasFloor(c, c.Sortie.position + c.Sortie.forward * 1.4f)) problems.Add("The floor does not reach 1.5 m in front of the Sortie.");
                 // Euler angles wrap around, so accept values close to either 0 or 360.
                 if (Mathf.Abs(c.Sortie.eulerAngles.x) > 0.5f && Mathf.Abs(c.Sortie.eulerAngles.x - 360f) > 0.5f
                     || Mathf.Abs(c.Sortie.eulerAngles.z) > 0.5f && Mathf.Abs(c.Sortie.eulerAngles.z - 360f) > 0.5f)
-                    problems.Add("La Sortie est penchée : ne la tourner qu'autour de l'axe Y (vertical).");
+                    problems.Add("The Sortie is tilted: only rotate it around the Y (vertical) axis.");
             }
         }
         if (c.Type == MapChunk.ChunkType.Depart && c.Entree != null && !HasFloor(c, c.Entree.position))
-            problems.Add("Bout de Départ : il faut du sol sous l'Entree (le joueur y apparaît).");
+            problems.Add("Start chunk: there must be floor under the Entree (the player spawns there).");
 
-        if (problems.Count == 0) EditorUtility.DisplayDialog("Vérifier", $"{c.name} : tout est bon !", "OK");
-        else EditorUtility.DisplayDialog("Vérifier", $"{c.name} :\n- " + string.Join("\n- ", problems), "OK");
+        if (problems.Count == 0) EditorUtility.DisplayDialog("Check", $"{c.name}: all good!", "OK");
+        else EditorUtility.DisplayDialog("Check", $"{c.name}:\n- " + string.Join("\n- ", problems), "OK");
     }
 
     /// <summary>Checks whether a solid (non-trigger) collider of the chunk lies just below the given point.</summary>

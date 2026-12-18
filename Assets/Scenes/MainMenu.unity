@@ -1418,12 +1418,12 @@ MonoBehaviour:
   titleColor: {r: 0.75, g: 0.05, b: 0.05, a: 1}
   optionColor: {r: 0.6, g: 0.6, b: 0.6, a: 1}
   selectedColor: {r: 1, g: 0.9, b: 0.7, a: 1}
-  title: TU ES MORT
+  title: YOU ARE DEAD
   menuOptions:
-  - "R\xE9appara\xEEtre au checkpoint"
-  - "Recommencer au d\xE9but"
-  - Menu principal
-  - Quitter
+  - Respawn at checkpoint
+  - Restart from the beginning
+  - Main menu
+  - Quit
 --- !u!1 &1599122104
 GameObject:
   m_ObjectHideFlags: 0
@@ -1453,18 +1453,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70c319b3fb3cc19418670bd64e04cc02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  title: ESCALADE
+  title: ASCENSION
   entries:
-  - label: Campagne
+  - label: Campaign
     action: 1
     scenePath: 
-  - label: Map de test (tour)
+  - label: Test map (tower)
     action: 0
     scenePath: Assets/Scenes/ClimbingTower.unity
-  - label: Aire d'essais
+  - label: Training area
     action: 0
     scenePath: Assets/Scenes/TestArena.unity
-  - label: Quitter
+  - label: Quit
     action: 2
     scenePath: 
   head: {fileID: 1531701553}

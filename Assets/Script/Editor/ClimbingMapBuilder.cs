@@ -3,7 +3,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Builds the "Tower" test map in the currently open scene (menu Escalade > Construire la map de test (tour)).
+/// Builds the "Tower" test map in the currently open scene (menu Ascension > Build the test map (tower)).
 /// </summary>
 /// <remarks>
 /// <para>Everything is parented under a "Map_Tour" object: running the menu again deletes it and rebuilds it (with Undo support).
@@ -39,18 +39,18 @@ public static class ClimbingMapBuilder
     /// Rebuilds the whole tower map (floor, sections A to F, materials), moves the player to the start
     /// and places the test items.
     /// </summary>
-    [MenuItem("Escalade/Construire la map de test (tour)")]
+    [MenuItem("Ascension/Build the test map (tower)")]
     public static void Build()
     {
         rng = new System.Random(42); // Same "randomness" every time: the map is always identical.
         holdPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HoldPrefabPath);
-        if (holdPrefab == null) { Debug.LogError("Prefab de prise introuvable : " + HoldPrefabPath); return; }
+        if (holdPrefab == null) { Debug.LogError("Hold prefab not found: " + HoldPrefabPath); return; }
         CreateMaterials();
 
         GameObject old = GameObject.Find(RootName);
         if (old != null) Undo.DestroyObjectImmediate(old);
         root = new GameObject(RootName).transform;
-        Undo.RegisterCreatedObjectUndo(root.gameObject, "Construire la map");
+        Undo.RegisterCreatedObjectUndo(root.gameObject, "Build the map");
 
         Box("Sol", new Vector3(0f, -0.5f, 5f), new Vector3(80f, 1f, 80f), AssetDatabase.LoadAssetAtPath<Material>("Assets/Asset/Climbing/Map/M_Map_Sol.mat") ?? wallMat);
 
@@ -63,7 +63,7 @@ public static class ClimbingMapBuilder
         PlacePlayer(new Vector3(0f, 0f, 0.5f));
         BuildTestItems();
         EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-        Debug.Log("[ClimbingMapBuilder] Map construite.");
+        Debug.Log("[ClimbingMapBuilder] Map built.");
     }
 
     // ------------------------------------------------------------------
@@ -78,13 +78,13 @@ public static class ClimbingMapBuilder
     /// running it again rebuilds them) and makes the hammer the only starting item.
     /// </summary>
     /// <remarks>Does NOT modify the map itself (Map_Tour).</remarks>
-    [MenuItem("Escalade/Placer les objets à tester (gauche - droite)")]
+    [MenuItem("Ascension/Place the test items (left - right)")]
     public static void BuildTestItems()
     {
         GameObject old = GameObject.Find(TestItemsRootName);
         if (old != null) Undo.DestroyObjectImmediate(old);
         var group = new GameObject(TestItemsRootName).transform;
-        Undo.RegisterCreatedObjectUndo(group.gameObject, "Objets à tester");
+        Undo.RegisterCreatedObjectUndo(group.gameObject, "Test items");
 
         // Left of the start.
         TestItem("Piton",      new Vector3(-3.0f, 1.1f, 0.5f), 5, group);
@@ -95,14 +95,14 @@ public static class ClimbingMapBuilder
 
         GameScenesBuilder.SetStartingItems("Marteau");
         EditorSceneManager.MarkSceneDirty(group.gameObject.scene);
-        Debug.Log("[ClimbingMapBuilder] Objets à tester placés (marteau d'office dans l'inventaire).");
+        Debug.Log("[ClimbingMapBuilder] Test items placed (hammer in the inventory by default).");
     }
 
     // Creates a test pickup with a short respawn delay so items can be re-tested quickly.
     private static void TestItem(string itemName, Vector3 pos, int amount, Transform parent)
     {
         var item = AssetDatabase.LoadAssetAtPath<Item>(ItemsFolder + "Item_" + itemName + ".prefab");
-        if (item == null) { Debug.LogWarning("Objet introuvable : Item_" + itemName); return; }
+        if (item == null) { Debug.LogWarning("Item not found: Item_" + itemName); return; }
         var g = new GameObject("Ramasser_" + itemName);
         g.transform.SetParent(parent, false);
         g.transform.position = pos;
@@ -305,7 +305,7 @@ public static class ClimbingMapBuilder
     private static void Pickup(string itemName, Vector3 pos, int amount, Transform parent)
     {
         var item = AssetDatabase.LoadAssetAtPath<Item>(ItemsFolder + "Item_" + itemName + ".prefab");
-        if (item == null) { Debug.LogWarning("Objet introuvable : Item_" + itemName); return; }
+        if (item == null) { Debug.LogWarning("Item not found: Item_" + itemName); return; }
         var g = new GameObject("Ramasser_" + itemName);
         g.transform.SetParent(parent, false);
         g.transform.position = pos;
@@ -332,7 +332,7 @@ public static class ClimbingMapBuilder
     private static void Spawner(string name, Vector3 pos, int count, Transform parent)
     {
         var monster = AssetDatabase.LoadAssetAtPath<Monster>(MonsterPrefabPath);
-        if (monster == null) { Debug.LogWarning("Monstre introuvable : " + MonsterPrefabPath); return; }
+        if (monster == null) { Debug.LogWarning("Monster not found: " + MonsterPrefabPath); return; }
         var g = new GameObject(name);
         g.transform.SetParent(parent, false);
         g.transform.position = pos;
@@ -347,8 +347,8 @@ public static class ClimbingMapBuilder
     private static void PlacePlayer(Vector3 pos)
     {
         var player = Object.FindFirstObjectByType<ClimbingLocomotion>();
-        if (player == null) { Debug.LogWarning("Pas de joueur (ClimbingLocomotion) dans la scène."); return; }
-        Undo.RecordObject(player.transform, "Placer le joueur");
+        if (player == null) { Debug.LogWarning("No player (ClimbingLocomotion) in the scene."); return; }
+        Undo.RecordObject(player.transform, "Place the player");
         player.transform.SetPositionAndRotation(pos, Quaternion.identity);
     }
 

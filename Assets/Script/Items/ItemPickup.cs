@@ -97,7 +97,7 @@ public class ItemPickup : MonoBehaviour
         if (inventory == null) inventory = FindFirstObjectByType<PlayerInventory>();
         if (inventory == null || !Available) return false;
         inventory.AddItem(itemPrefab, amount);
-        Debug.Log($"[Ramassage] {itemPrefab.DisplayName}");
+        Debug.Log($"[Pickup] {itemPrefab.DisplayName}");
         if (respawnDelay < 0f) { Destroy(gameObject); return true; }
         availableAt = Time.time + respawnDelay;
         if (visual != null) visual.gameObject.SetActive(false);

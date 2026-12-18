@@ -68,7 +68,7 @@ public static class DamageTextures
 
             px[y * width + x] = new Color(0.15f + 0.1f * (1f - bestAlpha), order, 0f, bestAlpha);
         }
-        return Make(px, width, height, "Mains (générées)");
+        return Make(px, width, height, "Hands (generated)");
     }
 
     /// <summary>Geometry of one procedural hand, in aspect-corrected UV space (x in [0, aspect], y in [0, 1]).</summary>
@@ -190,7 +190,7 @@ public static class DamageTextures
             // Reveal order = top to bottom: the blood "runs".
             px[y * width + x] = new Color(Mathf.Clamp01(shade), Mathf.Clamp01(down / 0.9f), 0f, a);
         }
-        return Make(px, width, height, "Sang (généré)");
+        return Make(px, width, height, "Blood (generated)");
     }
 
     // ------------------------------------------------------------------
@@ -213,7 +213,7 @@ public static class DamageTextures
             float a = Smooth(0.45f, 1.25f, p.magnitude);
             px[y * size + x] = new Color(1f, 1f - a, 0f, a);
         }
-        return Make(px, size, size, "Vignette (générée)");
+        return Make(px, size, size, "Vignette (generated)");
     }
 
     // ------------------------------------------------------------------

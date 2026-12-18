@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   itemId: 
-  displayName: Double saut
+  displayName: Double jump
   color: {r: 0.5, g: 0.8, b: 1, a: 1}
   charges: -1
   cooldown: 0.2

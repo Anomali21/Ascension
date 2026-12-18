@@ -32,13 +32,13 @@ public class MainMenu : MonoBehaviour
         public string scenePath;
     }
 
-    [SerializeField] private string title = "ESCALADE";
+    [SerializeField] private string title = "ASCENSION";
     [SerializeField] private Entry[] entries =
     {
-        new Entry { label = "Campagne",            action = Action.NewCampaign },
-        new Entry { label = "Map de test (tour)",  action = Action.LoadScene, scenePath = "Assets/Scenes/ClimbingTower.unity" },
-        new Entry { label = "Aire d'essais",       action = Action.LoadScene, scenePath = "Assets/Scenes/TestArena.unity" },
-        new Entry { label = "Quitter",             action = Action.Quit },
+        new Entry { label = "Campaign",            action = Action.NewCampaign },
+        new Entry { label = "Test map (tower)",    action = Action.LoadScene, scenePath = "Assets/Scenes/ClimbingTower.unity" },
+        new Entry { label = "Training area",       action = Action.LoadScene, scenePath = "Assets/Scenes/TestArena.unity" },
+        new Entry { label = "Quit",                action = Action.Quit },
     };
 
     [Header("Placement")]
@@ -131,7 +131,7 @@ public class MainMenu : MonoBehaviour
     public void Choose(int index)
     {
         Entry e = entries[index];
-        Debug.Log($"[MainMenu] Choix : {e.label}");
+        Debug.Log($"[MainMenu] Selected: {e.label}");
         chosen = true;
         switch (e.action)
         {
@@ -213,7 +213,7 @@ public class MainMenu : MonoBehaviour
             optionTexts[i] = CreateText("Option_" + i, font, new Vector3(0f, 0.08f - i * 0.13f, 0f), 1f);
 
         CreateText("Aide", font, new Vector3(0f, -0.5f, 0f), 0.75f).text =
-            "PC : molette ou Z / S, puis Entrée ou clic\nVR : stick haut / bas, puis gâchette";
+            "PC: mouse wheel or Z / S, then Enter or click\nVR: stick up / down, then trigger";
         Refresh();
     }
 

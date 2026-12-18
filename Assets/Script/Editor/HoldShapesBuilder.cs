@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Generates the climbing hold shapes (menu Escalade > Créer les formes de prises).
+/// Generates the climbing hold shapes (menu Ascension > Create the hold shapes).
 /// </summary>
 /// <remarks>
 /// <para>Creates 6 faceted, "boxy" climbing-gym hold meshes (saved in Assets/Asset/Climbing/Holds/), a glossy
@@ -21,7 +21,7 @@ public static class HoldShapesBuilder
     /// Creates (or updates in place) the 6 hold meshes and the M_Hold material, then assigns them to the hold prefab
     /// (first mesh as the default MeshFilter mesh, all meshes in ClimbHold's "shapes" array).
     /// </summary>
-    [MenuItem("Escalade/Créer les formes de prises")]
+    [MenuItem("Ascension/Create the hold shapes")]
     public static void Build()
     {
         if (!AssetDatabase.IsValidFolder(Folder.TrimEnd('/')))
@@ -88,7 +88,7 @@ public static class HoldShapesBuilder
         finally { PrefabUtility.UnloadPrefabContents(root); }
 
         AssetDatabase.SaveAssets();
-        Debug.Log("[Prises] " + meshes.Count + " formes créées et branchées sur " + HoldPrefab);
+        Debug.Log("[Holds] " + meshes.Count + " shapes created and assigned to " + HoldPrefab);
     }
 
     // Builds a mesh with the given builder callback and saves it as an asset. An existing asset is refilled in place

@@ -45,7 +45,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   itemId: 
-  displayName: Marteau
+  displayName: Hammer
   color: {r: 0.75, g: 0.5, b: 0.3, a: 1}
   icon: {fileID: 0}
   charges: -1

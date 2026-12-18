@@ -146,7 +146,7 @@ public class ClimbHand : MonoBehaviour
         // Look up the locomotion script if it was not assigned in the Inspector.
         if (locomotion == null) locomotion = GetComponentInParent<ClimbingLocomotion>();
         // Error if it cannot be found in the parents either.
-        if (locomotion == null) Debug.LogError($"[ClimbHand] Aucun ClimbingLocomotion trouvé dans les parents de {name}.", this);
+        if (locomotion == null) Debug.LogError($"[ClimbHand] No ClimbingLocomotion found in the parents of {name}.", this);
 
         if (ovrHand == null) ovrHand = GetComponentInChildren<OVRHand>(true);
 

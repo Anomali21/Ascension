@@ -79,7 +79,7 @@ public class GrappleBarItem : Item
     /// <summary>Spawns and launches the bar along the aim (or sticks it at once into a wall right in front).</summary>
     private void Throw(ItemUseContext ctx)
     {
-        bar.name = "Barre (lancée)";
+        bar.name = "Bar (thrown)";
         Collider body = ctx.Locomotion != null ? ctx.Locomotion.GetComponent<CharacterController>() : null;
 
         // Wall very close: stick the bar immediately (otherwise it would spawn INSIDE the wall).
@@ -113,9 +113,9 @@ public class GrappleBarItem : Item
     }
 
     /// <summary>Bar state: ready / stuck (empty-hand use = recall) / flying / returning (French UI strings).</summary>
-    public override string Status => bar == null ? "prête"
-        : bar.CurrentState == ThrownBar.State.Stuck ? "plantée (main vide + E/gâchette = rappel)"
-        : bar.CurrentState == ThrownBar.State.Flying ? "en vol" : "revient";
+    public override string Status => bar == null ? "ready"
+        : bar.CurrentState == ThrownBar.State.Stuck ? "stuck (empty hand + E/trigger = recall)"
+        : bar.CurrentState == ThrownBar.State.Flying ? "flying" : "returning";
 
     private void OnDestroy()
     {

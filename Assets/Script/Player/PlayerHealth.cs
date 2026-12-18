@@ -104,7 +104,7 @@ public class PlayerHealth : MonoBehaviour
         IsDead = true;
         respawnRequested = false;
         foreach (ClimbHand h in hands) { h.GrabBlocked = true; h.Release(); }
-        Debug.Log("[PlayerHealth] Le joueur est mort.");
+        Debug.Log("[PlayerHealth] The player died.");
         Died?.Invoke();
 
         if (WaitForRespawnRequest)

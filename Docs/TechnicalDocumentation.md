@@ -16,12 +16,12 @@ Product name: **Ascension** (`PlayerSettings.productName`) — used as the deskt
 | `Assets/Script/Items/` | Inventory, item base class and concrete items, world pickups, inventory UI |
 | `Assets/Script/Monsters/` | Monster base class, flying and tentacle monsters, training dummy, spawners and zones |
 | `Assets/Script/Campaign/` | Procedural campaign: chunk prefabs, chunk library, generator |
-| `Assets/Script/Player/` | Player health, respawn menu, head lamp, damage screen effects, legacy first-person controller |
+| `Assets/Script/Player/` | Player health, respawn menu, head lamp, damage screen effects |
 | `Assets/Script/Menu/` | Main menu, cross-scene session data, menu input helper |
 | `Assets/Script/Debug/` | `DebugPad` floor triggers used in the test arena |
 | `Assets/Script/Editor/` | Editor-only generators (scenes, map kit, textures, hold meshes, campaign chunks) |
 | `Assets/Tests/Editor/` | NUnit tests (EditMode; `GameplayTests` enters Play mode itself) |
-| `Assets/Asset/Prefab/` | Player rig, hold prefab, items, monsters, campaign chunks, **MapKit** building blocks |
+| `Assets/Asset/Prefab/` | Hold prefab, items, monsters, campaign chunks, **MapKit** building blocks |
 | `Assets/Asset/Climbing/` | Map materials (`Map/`), generated textures (`Map/Textures/`), hold meshes and material (`Holds/`) |
 | `Assets/Resources/` | Materials loaded at runtime (`M_Hand`, `M_PickupGlow`) — kept here so they are always included in builds |
 | `Assets/Scenes/` | `MainMenu` (build index 0), `Campaign`, `ClimbingTower`, `TestArena`, `ClimbingTest` |
@@ -132,18 +132,19 @@ Each hand holds **one item or nothing**.
 
 | Menu | Tool | Output |
 |---|---|---|
-| Escalade > Créer le kit de construction | `MapKitBuilder` | `Assets/Asset/Prefab/MapKit/`: Bloc_1m, Mur_2x3, Sol_4x4, Pilier, Rebord_2m, Escalier, Mur_Escalade_2x3, Lampe_Murale, Lampe_Plafond, Lanterne_Sol, Checkpoint, Zone_Sombre. **Pivots on the ground**, walls face −Z, lights have no shadows |
-| Escalade > Générer les textures murs et sol | `MapTextureGenerator` | `Tex_Roche`, `Tex_Dalles` (+ `_Normal`), applied to `M_Map_Mur`, `M_Map_Tunnel`, `M_Map_Sol` |
-| Escalade > Créer les formes de prises | `HoldShapesBuilder` | 6 hold meshes + `M_Hold` in `Assets/Asset/Climbing/Holds/`, wired into `ClimbHold_Rock.prefab` |
-| Escalade > Prises : coller automatiquement au décor / Coller les prises sélectionnées au décor (Alt+H) | `HoldSnapper` | A hold moved in the Scene view (scene or prefab mode) is snapped on mouse release: back on the nearest solid collider within 1.5 m, facing away from it (undoable) |
-| Escalade > Appliquer l'ambiance claire / sombre | `DarkAmbiance` | Applies the `Bright` / `Dark` preset + headlamp to the open scene |
-| Escalade > Construire la map de test (tour) | `ClimbingMapBuilder` | `ClimbingTower` map (sections A–F, seed 42) |
-| Escalade > Construire l'aire d'essais | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
-| Campagne > Nouveau bout de map (modèle) | `CampaignEditorTools.NewChunk` | Template chunk opened in prefab mode; the Scene view is focused and framed on it (prefab mode is never drawn in the Game view) |
-| Campagne > Reconstruire tous les bouts de map | `InteriorChunksBuilder` | Rebuilds every provided chunk (confirmation dialog; user chunks untouched) + library refresh. `CampaignEditorTools.CreateExampleChunks` delegates to it |
-| Campagne > Fermer les anciens bouts sélectionnés | `InteriorChunksBuilder.EncloseLegacyChunk` | Converts old OPEN chunks (wall right at the Entree): content pushed 3 m forward, floor + door wall + side walls + ceiling (exit height + 4 m) added, Sortie moved to the far end with the standard end wall + tunnel. Skips chunks that already have a `Sortie_Tunnel` |
-| Campagne > Ranger… / Créer la scène Campagne | `CampaignEditorTools` | Library refresh, Campaign scene; custom `MapChunk` inspector with validation |
-| Jeu > … | `GameScenesBuilder` | MainMenu scene and Build Settings order |
+| Ascension > Create the building kit | `MapKitBuilder` | `Assets/Asset/Prefab/MapKit/`: Bloc_1m, Mur_2x3, Sol_4x4, Pilier, Rebord_2m, Escalier, Mur_Escalade_2x3, Lampe_Murale, Lampe_Plafond, Lanterne_Sol, Checkpoint, Zone_Sombre. **Pivots on the ground**, walls face −Z, lights have no shadows |
+| Ascension > Generate the wall and floor textures | `MapTextureGenerator` | `Tex_Roche`, `Tex_Dalles` (+ `_Normal`), applied to `M_Map_Mur`, `M_Map_Tunnel`, `M_Map_Sol` |
+| Ascension > Create the hold shapes | `HoldShapesBuilder` | 6 hold meshes + `M_Hold` in `Assets/Asset/Climbing/Holds/`, wired into `ClimbHold_Rock.prefab` |
+| Ascension > Holds: auto-snap to the scenery / Coller les prises sélectionnées au décor (Alt+H) | `HoldSnapper` | A hold moved in the Scene view (scene or prefab mode) is snapped on mouse release: back on the nearest solid collider within 1.5 m, facing away from it (undoable) |
+| Ascension > Apply the bright ambience / sombre | `DarkAmbiance` | Applies the `Bright` / `Dark` preset + headlamp to the open scene |
+| Ascension > Build the test map (tower) | `ClimbingMapBuilder` | `ClimbingTower` map (sections A–F, seed 42) |
+| Ascension > Build the training area | `TestArenaBuilder` | `TestArena` with numbered test zones and DebugPads |
+| Campaign > New map chunk (template) | `CampaignEditorTools.NewChunk` | Template chunk opened in prefab mode; the Scene view is focused and framed on it (prefab mode is never drawn in the Game view) |
+| Campaign > Rebuild all map chunks | `InteriorChunksBuilder` | Rebuilds every provided chunk (confirmation dialog; user chunks untouched) + library refresh. `CampaignEditorTools.CreateExampleChunks` delegates to it |
+| Campaign > Enclose the selected legacy chunks | `InteriorChunksBuilder.EncloseLegacyChunk` | Converts old OPEN chunks (wall right at the Entree): content pushed 3 m forward, floor + door wall + side walls + ceiling (exit height + 4 m) added, Sortie moved to the far end with the standard end wall + tunnel. Skips chunks that already have a `Sortie_Tunnel` |
+| Campaign > Add all chunks… / Create the Campaign scene | `CampaignEditorTools` | Library refresh, Campaign scene; custom `MapChunk` inspector with validation |
+| Game > … | `GameScenesBuilder` | MainMenu scene and Build Settings order |
+| Ascension > Recording > Start - stop recording the player view (F9) / Open the Recordings folder | `PlayerViewRecorder` | In Play mode, records the player view to `Recordings/Player_<date>.mp4` (1080p, 30 fps, Unity Recorder). A `PlayerViewCaptureCamera` (mono, non-XR) copies the head pose in `Application.onBeforeRender`, stabilises rotation (0.12 s) and removes roll, and renders into a RenderTexture; works in VR and PC mode. IMGUI overlays are not captured |
 
 All generators are re-runnable: they overwrite their own assets, and scene instances follow prefab updates.
 
@@ -179,7 +180,6 @@ Manual VR checks recommended after changes to hands/locomotion (see `Docs/Tests_
 - `CampaignGenerator`: first chunk bounds may be computed before `Physics.SyncTransforms`; rejected chunks stay in `prefabOf`.
 - `MainMenu.Choose` / `RespawnMenu.Choose` do not validate the index.
 - `DebugPad.Teleport` assumes a `CharacterController`.
-- `PlayerController` + input providers (Player folder) duplicate locomotion features and appear to be legacy (only used in `PlayerTest`); `testscript2` is an empty placeholder.
 - `TestArenaBuilder.ShowLabels` constant triggers warning CS0162.
 - `DesktopClimbSimulator` (Auto mode) picks PC mode when no headset is active one frame after start (e.g. headset not worn yet); it switches back to VR as soon as `XRSettings.isDeviceActive` becomes true (re-enabling `OVRManager`, which reads the controllers).
 - In desktop mode, ground pickups may be out of reach of the simulated hands.

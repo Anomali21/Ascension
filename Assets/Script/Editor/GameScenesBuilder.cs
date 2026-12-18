@@ -29,11 +29,11 @@ public static class GameScenesBuilder
     };
 
     // Menu wrapper: asks for confirmation before overwriting an existing scene and lets the user save pending changes.
-    [MenuItem("Jeu/Créer la scène Menu principal")]
+    [MenuItem("Game/Create the Main Menu scene")]
     private static void BuildMainMenuMenu()
     {
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(GameSession.MainMenuScene) != null &&
-            !EditorUtility.DisplayDialog("Menu principal", "La scène MainMenu existe déjà. La recréer ?", "Recréer", "Annuler"))
+            !EditorUtility.DisplayDialog("Main menu", "The MainMenu scene already exists. Recreate it?", "Recreate", "Cancel"))
             return;
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         BuildMainMenu();
@@ -67,7 +67,7 @@ public static class GameScenesBuilder
 
         EditorSceneManager.SaveScene(scene);
         UpdateBuildSettings();
-        Debug.Log("[GameScenesBuilder] Scène MainMenu créée.");
+        Debug.Log("[GameScenesBuilder] MainMenu scene created.");
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ public static class GameScenesBuilder
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(targetPath) != null) AssetDatabase.DeleteAsset(targetPath);
         if (!AssetDatabase.CopyAsset(RigSourceScene, targetPath))
         {
-            Debug.LogError($"Impossible de copier {RigSourceScene} vers {targetPath}");
+            Debug.LogError($"Could not copy {RigSourceScene} to {targetPath}");
             return default;
         }
         var scene = EditorSceneManager.OpenScene(targetPath, OpenSceneMode.Single);
@@ -109,14 +109,14 @@ public static class GameScenesBuilder
     public static void SetStartingItems(params string[] itemNames)
     {
         var inv = Object.FindFirstObjectByType<PlayerInventory>();
-        if (inv == null) { Debug.LogWarning("Pas de PlayerInventory dans la scène."); return; }
+        if (inv == null) { Debug.LogWarning("No PlayerInventory in the scene."); return; }
         var so = new SerializedObject(inv);
         var list = so.FindProperty("startingItems");
         list.ClearArray();
         foreach (var n in itemNames)
         {
             var item = AssetDatabase.LoadAssetAtPath<Item>("Assets/Asset/Prefab/Items/Item_" + n + ".prefab");
-            if (item == null) { Debug.LogWarning("Objet introuvable : Item_" + n); continue; }
+            if (item == null) { Debug.LogWarning("Item not found: Item_" + n); continue; }
             list.InsertArrayElementAtIndex(list.arraySize);
             list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = item;
         }
@@ -128,7 +128,7 @@ public static class GameScenesBuilder
     /// Writes the Build Settings scene list: the existing <see cref="GameScenes"/> first, in order,
     /// followed by any other scenes that were already listed.
     /// </summary>
-    [MenuItem("Jeu/Mettre à jour les Build Settings")]
+    [MenuItem("Game/Update the Build Settings")]
     public static void UpdateBuildSettings()
     {
         var list = new List<EditorBuildSettingsScene>();

@@ -129,7 +129,7 @@ public class DesktopClimbSimulator : MonoBehaviour
 
         EnableActions(true);
         desktopActive = true;
-        Debug.Log("[DesktopClimbSimulator] Mode PC activé (aucun casque détecté).");
+        Debug.Log("[DesktopClimbSimulator] PC mode enabled (no headset detected).");
     }
 
     /// <summary>
@@ -145,7 +145,7 @@ public class DesktopClimbSimulator : MonoBehaviour
         locomotion.DesktopMoveInput = Vector2.zero;
         foreach (Behaviour b in vrOnlyComponents) if (b != null) b.enabled = true;
         enabled = false;
-        Debug.Log("[DesktopClimbSimulator] Casque détecté : retour au mode VR.");
+        Debug.Log("[DesktopClimbSimulator] Headset detected: back to VR mode.");
     }
 
     private void OnDisable()
@@ -268,8 +268,8 @@ public class DesktopClimbSimulator : MonoBehaviour
         var center = new Rect(Screen.width / 2f - 10f, Screen.height / 2f - 12f, 20f, 24f);
         GUI.Label(center, "+");
         GUI.Label(new Rect(10, 10, 800, 60),
-            "Clic gauche/droit maintenu : attraper (main gauche/droite)\n" +
-            "Souris en tenant : tirer (vers le bas = monter), Z/S = avancer/reculer, puis lâcher pour se projeter\n" +
-            "Haut d'un rebord : se hisser (souris vers le bas) puis lâcher = monter dessus  |  ZQSD : marcher  |  Échap : quitter");
+            "Hold left/right click: grab (left/right hand)\n" +
+            "Mouse while holding: pull (down = climb up), Z/S = forward/back, then release to launch yourself\n" +
+            "Top of a ledge: pull up (mouse down) then release = climb onto it  |  ZQSD: walk  |  Esc: quit");
     }
 }
