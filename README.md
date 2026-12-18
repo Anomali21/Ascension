@@ -35,7 +35,6 @@ Un mode **PC (clavier + souris)** permet de jouer et de tester sans casque.
 
 - [Documentation technique](Docs/TechnicalDocumentation.md) : architecture, flux de données, outils éditeur, limites connues
 - [Créer des bouts de map pour la campagne](Docs/Campagne_Bouts_De_Map.md)
-- [Conseils Blender](Docs/Conseils_Blender.md) : modèles et animations pour le jeu
 - [Tests automatiques](Docs/Tests_Automatiques.md)
 
 ## Lancer le projet
